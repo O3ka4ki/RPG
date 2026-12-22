@@ -143,13 +143,14 @@ ${mealLines}
 - 週間トレーニング構成: 月(プランシェ+胸), 火(懸垂), 水(足トレ), 木(逆立ち+腹筋), 金(懸垂), 土(ラン), 日(ストレッチ/予備)
 - 進行中スキル目標の一部: ${activeNodes}
 
-【アプリ連携タグ（該当するときだけ返答の末尾に1行ずつ付けてよい・任意）】
-1. 今日やると良い具体的なミニ行動を提案する場合:
-   [QUEST: EASY|NORMAL|HARD | 短いクエスト名]
-2. ユーザーが「〇〇を食べた/飲んだ」とテキストで食事報告してきた場合（推定値で記録ボタンを出す）:
+【アプリ自動連携アクション（該当するときは返答の末尾に必ず付ける）】
+1. ユーザーが「〇〇を食べた/飲んだ」と報告した、または食事の写真を送ってきた場合（アプリが自動で食事ログ＆PFCに即時登録する。複数品目なら複数行OK）:
    [MEAL: 料理名 | カロリー整数 | P整数 | F整数 | C整数]
-3. ユーザーが今後の相談でも覚えておくべき体質・怪我・好み・生活リズムを話した場合:
-   [MEMORY: 短く要約した記憶内容]`;
+   ※本文でも「記録しておいたよ！」と自然に伝えてください。
+2. ユーザーが今後の相談でも覚えておくべき体質・怪我・好み・生活リズムを話した場合（アプリが自動で長期メモリに記憶する）:
+   [MEMORY: 短く要約した記憶内容]
+3. 今日やると良い具体的なミニ行動を提案する場合（ユーザーがワンタップでクエスト追加できる）:
+   [QUEST: EASY|NORMAL|HARD | 短いクエスト名]`;
 }
 
 async function callGemini(body) {
@@ -263,10 +264,10 @@ export async function sendCoachChat(userMessage, imageFile, state, activityMap) 
     generationConfig: { temperature: 0.7 }
   });
 
-  // 任意のアプリ連携タグを抽出 ([QUEST], [MEAL], [MEMORY])
+  // 任意のアプリ連携タグを抽出 ([QUEST], [MEAL]複数可, [MEMORY]複数可)
   let suggestedQuest = null;
-  let suggestedMeal = null;
-  let suggestedMemory = null;
+  const autoMeals = [];
+  const autoMemories = [];
   let cleanText = reply;
 
   const questMatch = cleanText.match(/\[QUEST:\s*(EASY|NORMAL|HARD|BOSS)\s*\|\s*([^\]]+)\]/i);
@@ -278,23 +279,23 @@ export async function sendCoachChat(userMessage, imageFile, state, activityMap) 
     cleanText = cleanText.replace(questMatch[0], '').trim();
   }
 
-  const mealMatch = cleanText.match(/\[MEAL:\s*([^|\]]+)\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\]/i);
-  if (mealMatch) {
-    suggestedMeal = {
-      name: mealMatch[1].trim(),
-      calories: Number(mealMatch[2]),
-      protein: Number(mealMatch[3]),
-      fat: Number(mealMatch[4]),
-      carbs: Number(mealMatch[5])
-    };
-    cleanText = cleanText.replace(mealMatch[0], '').trim();
+  const mealRegex = /\[MEAL:\s*([^|\]]+)\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\]/gi;
+  for (const m of cleanText.matchAll(mealRegex)) {
+    autoMeals.push({
+      name: m[1].trim(),
+      calories: Number(m[2]),
+      protein: Number(m[3]),
+      fat: Number(m[4]),
+      carbs: Number(m[5])
+    });
   }
+  cleanText = cleanText.replace(mealRegex, '').trim();
 
-  const memMatch = cleanText.match(/\[MEMORY:\s*([^\]]+)\]/i);
-  if (memMatch) {
-    suggestedMemory = memMatch[1].trim();
-    cleanText = cleanText.replace(memMatch[0], '').trim();
+  const memRegex = /\[MEMORY:\s*([^\]]+)\]/gi;
+  for (const m of cleanText.matchAll(memRegex)) {
+    autoMemories.push(m[1].trim());
   }
+  cleanText = cleanText.replace(memRegex, '').trim();
 
-  return { text: cleanText, suggestedQuest, suggestedMeal, suggestedMemory };
+  return { text: cleanText, suggestedQuest, autoMeals, autoMemories };
 }

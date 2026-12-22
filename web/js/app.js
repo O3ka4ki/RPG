@@ -463,23 +463,26 @@ function renderAiChat(state) {
           </div>
         `
         : '';
-      const mealHtml = m.suggestedMeal
-        ? `
-          <div class="quest-suggest-box">
-            <span class="quest-suggest-label" style="color:#92E82A;">🍽️ ${escapeHtml(m.suggestedMeal.name)} (${m.suggestedMeal.calories}kcal / P${m.suggestedMeal.protein})</span>
-            <button class="apple-pill-btn" data-accept-ai-meal="${idx}">＋ 記録</button>
-          </div>
-        `
-        : '';
-      const memHtml = m.suggestedMemory
-        ? `
-          <div class="quest-suggest-box">
-            <span class="quest-suggest-label" style="color:#00D7FF;">🧠 記憶候補: ${escapeHtml(m.suggestedMemory)}</span>
-            <button class="apple-pill-btn" data-accept-ai-memory="${idx}">＋ 記憶</button>
-          </div>
-        `
-        : '';
-      return `<div class="chat-bubble ${m.role === 'user' ? 'user' : 'model'}">${escapeHtml(m.text)}${questHtml}${mealHtml}${memHtml}</div>`;
+      const mealsHtml = (m.recordedMeals || [])
+        .map(
+          (rm) => `
+            <div class="quest-suggest-box">
+              <span class="quest-suggest-label" style="color:#92E82A;">✅ 自動記録済み: ${escapeHtml(rm.name)} (${rm.calories}kcal / P${rm.protein} F${rm.fat} C${rm.carbs})</span>
+              <button class="meal-del-btn" data-undo-ai-meal="${rm.id}" data-meal-date="${rm.date}">取消</button>
+            </div>
+          `
+        )
+        .join('');
+      const memsHtml = (m.recordedMemories || [])
+        .map(
+          (mem) => `
+            <div class="quest-suggest-box">
+              <span class="quest-suggest-label" style="color:#00D7FF;">🧠 自動記憶済み: ${escapeHtml(mem)}</span>
+            </div>
+          `
+        )
+        .join('');
+      return `<div class="chat-bubble ${m.role === 'user' ? 'user' : 'model'}">${escapeHtml(m.text)}${mealsHtml}${memsHtml}${questHtml}</div>`;
     })
     .join('');
 
@@ -684,27 +687,14 @@ function setupEvents() {
       return;
     }
 
-    const acceptMealBtn = e.target.closest('[data-accept-ai-meal]');
-    if (acceptMealBtn) {
-      const idx = Number(acceptMealBtn.dataset.acceptAiMeal);
-      const meal = store.state.chatHistory?.[idx]?.suggestedMeal;
-      if (meal) {
-        store.addMeal(meal);
-        haptic(20);
-        showToast(`🍽️ ${meal.name} (${meal.calories}kcal) を記録しました！ +15 XP`);
-      }
-      return;
-    }
-
-    const acceptMemBtn = e.target.closest('[data-accept-ai-memory]');
-    if (acceptMemBtn) {
-      const idx = Number(acceptMemBtn.dataset.acceptAiMemory);
-      const mem = store.state.chatHistory?.[idx]?.suggestedMemory;
-      if (mem) {
-        const added = store.addAiMemory(mem);
-        haptic(15);
-        showToast(added ? `🧠 長期メモリに記憶しました！` : 'すでに記憶済みです');
-      }
+    const undoMealBtn = e.target.closest('[data-undo-ai-meal]');
+    if (undoMealBtn) {
+      const mealId = undoMealBtn.dataset.undoAiMeal;
+      const dateKey = undoMealBtn.dataset.mealDate || formatLocalDate();
+      store.deleteMeal(dateKey, mealId);
+      undoMealBtn.textContent = '取消済';
+      undoMealBtn.disabled = true;
+      showToast('食事の自動記録を取り消しました');
       return;
     }
 
@@ -1062,12 +1052,37 @@ function setupEvents() {
     try {
       const res = await sendCoachChat(trimmed, fileToSend, store.state, activityMap);
       aiBusy = false;
+
+      // AIが抽出した食事・長期メモリをそのまま自動でアプリへ記録！
+      const todayKey = formatLocalDate();
+      const recordedMeals = [];
+      for (const meal of res.autoMeals || []) {
+        const saved = store.addMeal(meal, todayKey);
+        recordedMeals.push({ ...saved, date: todayKey });
+      }
+      const recordedMemories = [];
+      for (const mem of res.autoMemories || []) {
+        if (store.addAiMemory(mem)) {
+          recordedMemories.push(mem);
+        }
+      }
+
       store.appendChatMessage('model', res.text, {
         suggestedQuest: res.suggestedQuest,
-        suggestedMeal: res.suggestedMeal,
-        suggestedMemory: res.suggestedMemory
+        recordedMeals,
+        recordedMemories
       });
-      haptic(15);
+
+      if (recordedMeals.length > 0) {
+        haptic(25);
+        const totalKcal = recordedMeals.reduce((s, m) => s + m.calories, 0);
+        showToast(`🍽️ AIが食事を自動記録！ (${totalKcal}kcal / +${recordedMeals.length * 15} XP)`);
+      } else if (recordedMemories.length > 0) {
+        haptic(15);
+        showToast('🧠 AIが長期メモリに自動記憶しました');
+      } else {
+        haptic(15);
+      }
     } catch (err) {
       aiBusy = false;
       store.appendChatMessage('model', `⚠️ ${err.message}`);

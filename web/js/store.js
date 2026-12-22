@@ -491,8 +491,8 @@ class RpgStore {
       role,
       text,
       suggestedQuest: actions?.suggestedQuest || null,
-      suggestedMeal: actions?.suggestedMeal || null,
-      suggestedMemory: actions?.suggestedMemory || null,
+      recordedMeals: actions?.recordedMeals || [],
+      recordedMemories: actions?.recordedMemories || [],
       timestamp: Date.now()
     });
     if (this.state.chatHistory.length > 30) {
