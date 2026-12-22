@@ -32,8 +32,11 @@ let selectedNode = null;
 let boardController = null;
 let boardInitialized = false;
 let toastTimer = null;
-let aiAttachedFile = null;
+let aiAttachedFiles = [];
 let aiBusy = false;
+let editingChatIndex = null;
+let submitAiPromptRef = null;
+let renderAiAttachmentsRef = null;
 
 function haptic(ms = 14) {
   if (navigator.vibrate) {
@@ -455,6 +458,29 @@ function renderAiChat(state) {
 
   scroll.innerHTML = history
     .map((m, idx) => {
+      if (m.role === 'user') {
+        if (editingChatIndex === idx) {
+          const cleanOriginal = String(m.text || '').replace(/^📷 \[写真\d+枚添付\]\n?/, '');
+          return `
+            <div class="chat-user-wrap" style="width: 88%;">
+              <div class="chat-edit-box">
+                <textarea id="textarea-edit-chat" rows="3">${escapeHtml(cleanOriginal)}</textarea>
+                <div class="chat-edit-actions">
+                  <button type="button" class="btn-apple-secondary" style="padding:7px 12px; font-size:0.78rem;" data-cancel-edit-chat>キャンセル</button>
+                  <button type="button" class="apple-pill-btn" data-submit-edit-chat="${idx}">再送信</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="chat-user-wrap">
+            <div class="chat-bubble user">${escapeHtml(m.text)}</div>
+            <button type="button" class="chat-edit-btn" data-edit-chat="${idx}">✏️ 編集</button>
+          </div>
+        `;
+      }
+
       const questHtml = m.suggestedQuest
         ? `
           <div class="quest-suggest-box">
@@ -491,14 +517,16 @@ function renderAiChat(state) {
           `
         )
         .join('');
-      return `<div class="chat-bubble ${m.role === 'user' ? 'user' : 'model'}">${escapeHtml(m.text)}${mealsHtml}${execHtml}${memsHtml}${questHtml}</div>`;
+      return `<div class="chat-bubble model">${escapeHtml(m.text)}${mealsHtml}${execHtml}${memsHtml}${questHtml}</div>`;
     })
     .join('');
 
   if (aiBusy) {
     scroll.innerHTML += '<div class="chat-bubble model">考え中... ✨</div>';
   }
-  scroll.scrollTop = scroll.scrollHeight;
+  if (editingChatIndex === null) {
+    scroll.scrollTop = scroll.scrollHeight;
+  }
 }
 
 function renderAiMemoryList(state = store.state) {
@@ -712,6 +740,39 @@ function setupEvents() {
       store.removeAiMemory(Number(removeMemBtn.dataset.removeMemory));
       renderAiMemoryList(store.state);
       showToast('メモリを削除しました');
+      return;
+    }
+
+    const editChatBtn = e.target.closest('[data-edit-chat]');
+    if (editChatBtn && !aiBusy) {
+      editingChatIndex = Number(editChatBtn.dataset.editChat);
+      renderAiChat(store.state);
+      return;
+    }
+
+    if (e.target.closest('[data-cancel-edit-chat]')) {
+      editingChatIndex = null;
+      renderAiChat(store.state);
+      return;
+    }
+
+    const submitEditBtn = e.target.closest('[data-submit-edit-chat]');
+    if (submitEditBtn && !aiBusy) {
+      const idx = Number(submitEditBtn.dataset.submitEditChat);
+      const ta = document.getElementById('textarea-edit-chat');
+      const newText = (ta?.value || '').trim();
+      if (!newText) return;
+      editingChatIndex = null;
+      store.truncateChatFrom(idx);
+      submitAiPromptRef?.(newText);
+      return;
+    }
+
+    const delThumbBtn = e.target.closest('[data-remove-attach]');
+    if (delThumbBtn) {
+      const idx = Number(delThumbBtn.dataset.removeAttach);
+      aiAttachedFiles.splice(idx, 1);
+      renderAiAttachmentsRef?.();
     }
   });
 
@@ -1021,26 +1082,61 @@ function setupEvents() {
     }
   });
 
+  const renderAiAttachments = () => {
+    const wrap = document.getElementById('ai-attach-preview');
+    const thumbs = document.getElementById('ai-attach-thumbs');
+    if (!aiAttachedFiles.length) {
+      wrap.style.display = 'none';
+      thumbs.innerHTML = '';
+      return;
+    }
+    wrap.style.display = 'flex';
+    thumbs.innerHTML = aiAttachedFiles
+      .map((file, idx) => {
+        const url = URL.createObjectURL(file);
+        return `
+          <div class="attach-thumb-item">
+            <img src="${url}" alt="添付${idx + 1}">
+            <button type="button" class="attach-thumb-del" data-remove-attach="${idx}">✕</button>
+          </div>
+        `;
+      })
+      .join('');
+  };
+
+  renderAiAttachmentsRef = renderAiAttachments;
+
   const clearAiAttachment = () => {
-    aiAttachedFile = null;
-    document.getElementById('ai-attach-preview').style.display = 'none';
+    aiAttachedFiles = [];
     document.getElementById('input-ai-photo').value = '';
+    document.getElementById('input-ai-camera').value = '';
+    renderAiAttachments();
+  };
+
+  const addAiFiles = (fileList) => {
+    if (!fileList || !fileList.length) return;
+    for (const f of Array.from(fileList)) {
+      if (aiAttachedFiles.length < 5) {
+        aiAttachedFiles.push(f);
+      }
+    }
+    renderAiAttachments();
   };
 
   document.getElementById('input-ai-photo').addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    aiAttachedFile = file;
-    document.getElementById('ai-attach-img').src = URL.createObjectURL(file);
-    document.getElementById('ai-attach-name').textContent = file.name || '写真を添付中';
-    document.getElementById('ai-attach-preview').style.display = 'flex';
+    addAiFiles(e.target.files);
+    e.target.value = '';
+  });
+  document.getElementById('input-ai-camera').addEventListener('change', (e) => {
+    addAiFiles(e.target.files);
+    e.target.value = '';
   });
   document.getElementById('btn-ai-attach-clear').addEventListener('click', clearAiAttachment);
 
   const submitAiPrompt = async (text) => {
     if (aiBusy) return;
     const trimmed = (text || '').trim();
-    if (!trimmed && !aiAttachedFile) return;
+    if (!trimmed && !aiAttachedFiles.length) return;
 
     if (!getGeminiApiKey()) {
       openAiSettingsSheet();
@@ -1048,10 +1144,14 @@ function setupEvents() {
       return;
     }
 
-    const fileToSend = aiAttachedFile;
-    const displayUserMsg = fileToSend ? `📷 [写真添付]\n${trimmed || 'この写真を見てアドバイスして'}` : trimmed;
+    const filesToSend = [...aiAttachedFiles];
+    const priorHistory = [...(store.state.chatHistory || [])];
+    const displayUserMsg = filesToSend.length
+      ? `📷 [写真${filesToSend.length}枚添付]\n${trimmed || 'この写真を見て食事なら記録＆アドバイスして'}`
+      : trimmed;
     clearAiAttachment();
     document.getElementById('input-ai-text').value = '';
+    editingChatIndex = null;
 
     store.appendChatMessage('user', displayUserMsg);
     aiBusy = true;
@@ -1059,7 +1159,7 @@ function setupEvents() {
     renderAiChat(store.state);
 
     try {
-      const res = await sendCoachChat(trimmed, fileToSend, store.state, activityMap);
+      const res = await sendCoachChat(trimmed, filesToSend, store.state, activityMap, priorHistory);
       aiBusy = false;
 
       // AIが抽出した食事・長期メモリをそのまま自動でアプリへ記録！
@@ -1111,6 +1211,8 @@ function setupEvents() {
       renderAiChat(store.state);
     }
   };
+
+  submitAiPromptRef = submitAiPrompt;
 
   document.getElementById('form-ai-chat').addEventListener('submit', (e) => {
     e.preventDefault();

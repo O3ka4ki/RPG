@@ -564,6 +564,14 @@ class RpgStore {
     this.commit();
   }
 
+  truncateChatFrom(index) {
+    if (!Array.isArray(this.state.chatHistory)) return;
+    if (index >= 0 && index < this.state.chatHistory.length) {
+      this.state.chatHistory = this.state.chatHistory.slice(0, index);
+      this.commit();
+    }
+  }
+
   updateAiProfile(patch) {
     this.state.aiProfile = {
       ...(this.state.aiProfile || {}),

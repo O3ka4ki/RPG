@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/style.css?v=5">
+  <link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body>
 
@@ -716,22 +716,25 @@
     <div class="ai-chat-scroll" id="ai-chat-scroll"></div>
 
     <div class="ai-attach-preview" id="ai-attach-preview" style="display: none;">
-      <img id="ai-attach-img" alt="添付画像">
-      <span id="ai-attach-name">画像を添付中</span>
-      <button class="sheet-close" id="btn-ai-attach-clear">✕</button>
+      <div class="ai-attach-thumbs" id="ai-attach-thumbs"></div>
+      <button type="button" class="sheet-close" id="btn-ai-attach-clear" title="すべて解除">✕</button>
     </div>
 
     <form class="ai-input-bar" id="form-ai-chat">
-      <label class="ai-cam-btn" title="写真を添付">
+      <label class="ai-cam-btn" title="カメラで撮って送る">
         📷
-        <input type="file" id="input-ai-photo" accept="image/*" hidden>
+        <input type="file" id="input-ai-camera" accept="image/*" capture="environment" hidden>
       </label>
-      <input type="text" id="input-ai-text" placeholder="運動や食事、今日の予定を相談..." autocomplete="off">
+      <label class="ai-cam-btn" title="写真を選ぶ（複数OK）">
+        🖼️
+        <input type="file" id="input-ai-photo" accept="image/*" multiple hidden>
+      </label>
+      <input type="text" id="input-ai-text" placeholder="食事や運動、設定変更を相談..." autocomplete="off">
       <button type="submit" class="ai-send-btn" id="btn-ai-send">↑</button>
     </form>
   </div>
 
-  <script type="module" src="js/app.js?v=8"></script>
+  <script type="module" src="js/app.js?v=9"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -742,7 +745,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=8').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=9').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>

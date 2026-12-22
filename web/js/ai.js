@@ -1,6 +1,8 @@
 /**
  * ai.js - 専属AIフィットネス＆RPGパートナー (Gemini API)
- * APIキーは端末内 localStorage のみに保存し、Firestore や GitHub には送信しません。
+ * - 複数画像同時送信対応
+ * - 会話履歴の正確な文脈維持（user/model交互正規化）
+ * - 食事自動記録・クエスト・ルーティーン・目標・ボード・プロフィール操作対応
  */
 import { AI_PERSONAS, CATEGORIES, WEEKLY_ROUTINES } from './default-data.js';
 import { formatLocalDate } from './store.js';
@@ -56,7 +58,7 @@ export function resizeImageToBase64(file, maxDim = 1024) {
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
         const base64 = dataUrl.split(',')[1];
         resolve({ base64, mimeType: 'image/jpeg', previewUrl: dataUrl });
       };
@@ -115,13 +117,14 @@ export function buildUserContext(state, activityMap) {
 
   const profile = state.aiProfile || {};
   const personaObj = AI_PERSONAS[profile.persona] || AI_PERSONAS.partner;
-  const bodyLine = [
-    profile.heightCm ? `身長${profile.heightCm}cm` : null,
-    profile.weightKg ? `体重${profile.weightKg}kg` : null,
-    profile.bodyGoal ? `目標:${profile.bodyGoal}` : null
-  ]
-    .filter(Boolean)
-    .join(' / ') || '未設定';
+  const bodyLine =
+    [
+      profile.heightCm ? `身長${profile.heightCm}cm` : null,
+      profile.weightKg ? `体重${profile.weightKg}kg` : null,
+      profile.bodyGoal ? `目標:${profile.bodyGoal}` : null
+    ]
+      .filter(Boolean)
+      .join(' / ') || '未設定';
   const memoryLines =
     Array.isArray(profile.memories) && profile.memories.length
       ? profile.memories.map((m) => `  - ${m}`).join('\n')
@@ -131,7 +134,7 @@ export function buildUserContext(state, activityMap) {
   return `あなたはユーザーの専属フィットネス＆ライフログRPGコーチです。
 【キャラクター・口調設定】
 ${personaObj.instruction}
-日本語でスマホ画面でも読みやすく簡潔・具体的に回答してください。${customRule}
+これまでの会話の流れを自然に汲み取り、スマホ画面でも読みやすく日本語で簡潔・具体的に回答してください。${customRule}
 
 【ユーザー最新ステータス (${todayStr})】
 - プレイヤー: ${state.player.name} (Lv.${state.player.level}, 連続${state.player.streak?.current || 0}日, 所持${state.player.gold}G)
@@ -156,33 +159,34 @@ ${mealLines}
 ${questLines}
 - 進行中スキル目標の一部: ${activeNodes}
 
-【アプリ自動操作コマンド（内部システム用・ユーザーにはコマンドやJSONの存在・記法を一切説明しないこと）】
-ユーザーから設定変更・タスク操作・食事報告・達成報告を依頼されたら、返答の末尾に以下の形式で1行1コマンド（複数行OK）を出力すると、アプリが即座に自動実行します。本文では「〇〇しておいたよ！」と自然に伝えてください。
+【アプリ自動操作コマンド（内部システム専用：ユーザーにはコマンドやJSONの存在・記法を一切説明しないこと）】
+ユーザーから食事報告・写真送信・設定変更・タスク操作・達成報告を受けたら、返答の末尾に以下の形式で1行1コマンド（複数行OK）を必ず出力してください。アプリが即座に自動実行します。
+※数値は単位なしの整数のみを入れること。
 
-1. 食事の自動記録（食べ物の報告・写真添付時）:
-   [MEAL: 料理名 | カロリー整数 | P整数 | F整数 | C整数]
+1. 食事の自動記録（ユーザーが「〇〇を食べた/飲んだ」と報告した、または食べ物の写真を送ってきたときは**必ず**出力する。複数品目・複数写真なら品目ごとに1行ずつ出力）:
+   [ACTION: {"type":"add_meal","name":"料理名","calories":500,"protein":30,"fat":15,"carbs":60}]
 2. 長期メモリの自動記憶（体質・怪我・好み・生活リズム）:
    [MEMORY: 短く要約した記憶内容]
 3. クエストの任意提案（ユーザーが採用ボタンを選べる）:
    [QUEST: EASY|NORMAL|HARD|BOSS | 短いクエスト名]
-4. アプリ設定・タスク・ボードの直接操作（ユーザーが依頼したとき即実行）:
+4. タスク・設定・ボードの直接操作（ユーザーが依頼したとき即実行）:
    [ACTION: {"type":"add_quest","title":"タスク名","difficulty":"EASY|NORMAL|HARD|BOSS"}]
    [ACTION: {"type":"complete_quest","title":"クエスト名の一部"}]
    [ACTION: {"type":"delete_quest","title":"クエスト名の一部"}]
    [ACTION: {"type":"complete_routine","day":${todayDow}}]
-   [ACTION: {"type":"update_routine","day":0〜6,"title":"新しいメニュー名","difficulty":"EASY|NORMAL|HARD|BOSS"}]
+   [ACTION: {"type":"update_routine","day":0,"title":"新しいメニュー名","difficulty":"EASY|NORMAL|HARD|BOSS"}]
    [ACTION: {"type":"update_goals","steps":10000,"activeCalories":500,"exerciseMinutes":60}]
    [ACTION: {"type":"upgrade_node","title":"ノード名の一部"}]
    [ACTION: {"type":"add_node","title":"新ノード名","category":"calisthenics|running|lifestyle|english|economy","maxLevel":3,"parentTitle":"親ノード名の一部","desc":"達成条件"}]
    [ACTION: {"type":"add_reward","name":"ご褒美名","icon":"🍜","cost":300}]
    [ACTION: {"type":"update_profile","name":"名前","heightCm":"172","weightKg":"65","bodyGoal":"目標","persona":"partner|kansai|science|spartan|rpg_guide","customPrompt":"指示"}]
-   ※update_goals / update_profile は変更したい項目だけ含めればOK。dayは 0=日,1=月,2=火,3=水,4=木,5=金,6=土。`;
+   ※dayは 0=日,1=月,2=火,3=水,4=木,5=金,6=土。update_goals / update_profile は変更したい項目のみでOK。`;
 }
 
 async function callGemini(body) {
   const apiKey = getGeminiApiKey();
   if (!apiKey) {
-    throw new Error('Gemini API キーが未設定です。上の設定欄にキーを保存してください。');
+    throw new Error('Gemini API キーが未設定です。⚙️からキーを保存してください。');
   }
   const model = getGeminiModel();
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -211,7 +215,7 @@ async function callGemini(body) {
 }
 
 /**
- * 食事写真を解析して料理名・推定カロリー・PFC・一言コメントを返す
+ * 食事写真を解析して料理名・推定カロリー・PFC・一言コメントを返す（食事シート専用）
  */
 export async function analyzeMealPhoto(file, note, state, activityMap) {
   const { base64, mimeType, previewUrl } = await resizeImageToBase64(file, 1024);
@@ -266,69 +270,116 @@ export async function analyzeMealPhoto(file, note, state, activityMap) {
   };
 }
 
+function parseNum(str) {
+  const m = String(str || '').match(/[\d.]+/);
+  return m ? Math.round(Number(m[0])) : 0;
+}
+
 /**
- * 専属AIコーチとの会話（テキスト＋任意の添付画像）
+ * 履歴を Gemini API 向けに user / model 交互へ正規化（直近20ターン）
  */
-export async function sendCoachChat(userMessage, imageFile, state, activityMap) {
+function buildNormalizedHistory(historyList) {
+  const normalized = [];
+  for (const item of (historyList || []).slice(-20)) {
+    const role = item.role === 'model' ? 'model' : 'user';
+    const text = String(item.text || '').trim();
+    if (!text) continue;
+    if (normalized.length > 0 && normalized[normalized.length - 1].role === role) {
+      normalized[normalized.length - 1].parts[0].text += `\n${text}`;
+    } else {
+      normalized.push({ role, parts: [{ text }] });
+    }
+  }
+  // 先頭が model なら削る
+  while (normalized.length > 0 && normalized[0].role === 'model') {
+    normalized.shift();
+  }
+  // 末尾が user のままだと今回の user と連続するので避ける
+  while (normalized.length > 0 && normalized[normalized.length - 1].role === 'user') {
+    normalized.pop();
+  }
+  return normalized;
+}
+
+/**
+ * 専属AIコーチとの会話（テキスト＋複数枚の添付画像対応）
+ * @param {string} userMessage
+ * @param {File[]} imageFiles
+ * @param {object} state
+ * @param {object} activityMap
+ * @param {Array} priorHistory - 今回送信する「直前まで」の会話履歴
+ */
+export async function sendCoachChat(userMessage, imageFiles, state, activityMap, priorHistory = []) {
   const context = buildUserContext(state, activityMap);
+  const historyContents = buildNormalizedHistory(priorHistory);
 
-  // 直近の会話履歴をコンテキストに含める
-  const recent = (state.chatHistory || []).slice(-10).map((m) => ({
-    role: m.role === 'model' ? 'model' : 'user',
-    parts: [{ text: m.text }]
-  }));
+  const files = Array.isArray(imageFiles) ? imageFiles : imageFiles ? [imageFiles] : [];
+  const defaultPhotoText =
+    files.length > 1
+      ? `これら${files.length}枚の写真を確認して、食事であれば記録＆アドバイスしてください。`
+      : 'この写真を確認して、食事であれば記録＆アドバイスしてください。';
 
-  const userParts = [{ text: userMessage || 'この写真についてアドバイスください' }];
-  if (imageFile) {
-    const { base64, mimeType } = await resizeImageToBase64(imageFile, 1024);
+  const userParts = [{ text: userMessage || defaultPhotoText }];
+  for (const file of files.slice(0, 5)) {
+    const { base64, mimeType } = await resizeImageToBase64(file, 1024);
     userParts.push({ inlineData: { mimeType, data: base64 } });
   }
 
   const reply = await callGemini({
     systemInstruction: { parts: [{ text: context }] },
-    contents: [...recent, { role: 'user', parts: userParts }],
+    contents: [...historyContents, { role: 'user', parts: userParts }],
     generationConfig: { temperature: 0.7 }
   });
 
-  // 任意のアプリ連携タグを抽出 ([QUEST], [MEAL]複数可, [MEMORY]複数可)
+  // アプリ連携タグを抽出 ([QUEST], [MEAL]複数可, [MEMORY]複数可, [ACTION]複数可)
   let suggestedQuest = null;
   const autoMeals = [];
   const autoMemories = [];
+  const autoActions = [];
   let cleanText = reply;
 
-  const questMatch = cleanText.match(/\[QUEST:\s*(EASY|NORMAL|HARD|BOSS)\s*\|\s*([^\]]+)\]/i);
+  const questMatch = cleanText.match(/\[QUEST:\s*(EASY|NORMAL|HARD|BOSS)\s*[|｜]\s*([^\]]+)\]/i);
   if (questMatch) {
     suggestedQuest = {
       difficulty: questMatch[1].toUpperCase(),
       title: questMatch[2].trim()
     };
-    cleanText = cleanText.replace(questMatch[0], '').trim();
+    cleanText = cleanText.replace(questMatch[0], '');
   }
 
-  const mealRegex = /\[MEAL:\s*([^|\]]+)\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\]/gi;
+  // [MEAL: 料理名 | 500 | 30 | 15 | 60] (単位や全角｜混入にも強い)
+  const mealRegex = /\[MEAL:\s*([^|｜\]]+)[|｜]([^|｜\]]+)[|｜]([^|｜\]]+)[|｜]([^|｜\]]+)[|｜]([^\]]+)\]/gi;
   for (const m of cleanText.matchAll(mealRegex)) {
     autoMeals.push({
       name: m[1].trim(),
-      calories: Number(m[2]),
-      protein: Number(m[3]),
-      fat: Number(m[4]),
-      carbs: Number(m[5])
+      calories: parseNum(m[2]),
+      protein: parseNum(m[3]),
+      fat: parseNum(m[4]),
+      carbs: parseNum(m[5])
     });
   }
-  cleanText = cleanText.replace(mealRegex, '').trim();
 
   const memRegex = /\[MEMORY:\s*([^\]]+)\]/gi;
   for (const m of cleanText.matchAll(memRegex)) {
     autoMemories.push(m[1].trim());
   }
 
-  const autoActions = [];
   const actionRegex = /\[ACTION:\s*(\{[\s\S]*?\})\s*\]/gi;
   for (const m of cleanText.matchAll(actionRegex)) {
     try {
       const parsed = JSON.parse(m[1]);
       if (parsed && parsed.type) {
-        autoActions.push(parsed);
+        if (parsed.type === 'add_meal') {
+          autoMeals.push({
+            name: String(parsed.name || '食事').trim(),
+            calories: parseNum(parsed.calories),
+            protein: parseNum(parsed.protein),
+            fat: parseNum(parsed.fat),
+            carbs: parseNum(parsed.carbs)
+          });
+        } else {
+          autoActions.push(parsed);
+        }
       }
     } catch (e) {
       console.warn('[AI] Failed to parse ACTION JSON:', m[1], e);

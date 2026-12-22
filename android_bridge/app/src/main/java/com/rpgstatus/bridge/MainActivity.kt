@@ -148,7 +148,7 @@ class MainActivity : AppCompatActivity() {
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
 
-        val request = PeriodicWorkRequestBuilder<SyncWorker>(1, TimeUnit.HOURS)
+        val request = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
             .setConstraints(constraints)
             .build()
 
@@ -157,7 +157,7 @@ class MainActivity : AppCompatActivity() {
             ExistingPeriodicWorkPolicy.UPDATE,
             request
         )
-        log("⏰ 1時間おきのバックグラウンド自動同期を登録しました。")
+        log("⏰ 15分おき（OS最短間隔）のバックグラウンド自動同期を登録しました。")
     }
 
     private fun log(message: String) {

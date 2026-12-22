@@ -1573,3 +1573,97 @@ html, body {
   cursor: pointer;
   padding: 2px 6px;
 }
+
+/* Multi-Photo Attach & Prompt Edit UI */
+.ai-attach-thumbs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  flex: 1;
+  padding: 2px 0;
+}
+
+.attach-thumb-item {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.attach-thumb-item img {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 10px;
+  display: block;
+}
+
+.attach-thumb-del {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, 0.85);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chat-user-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: 86%;
+  align-self: flex-end;
+}
+
+.chat-user-wrap .chat-bubble.user {
+  max-width: 100%;
+  align-self: stretch;
+}
+
+.chat-edit-btn {
+  border: none;
+  background: none;
+  color: var(--text-tertiary);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+.chat-edit-btn:hover { color: var(--text-primary); }
+
+.chat-edit-box {
+  width: 100%;
+  background: var(--bg-surface);
+  border: 1px solid var(--c-blue);
+  border-radius: 16px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chat-edit-box textarea {
+  width: 100%;
+  background: var(--bg-surface-2);
+  border: none;
+  border-radius: 10px;
+  color: var(--text-primary);
+  padding: 9px 10px;
+  font-size: 0.88rem;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.chat-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

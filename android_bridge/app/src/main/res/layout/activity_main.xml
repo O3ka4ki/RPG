@@ -131,7 +131,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:backgroundTint="#10B981"
-                android:text="⏰ 1時間おきの自動同期をONにする"
+                android:text="⏰ 15分おき自動同期をONにする（最短）"
                 android:textColor="#090D16"
                 android:textStyle="bold" />
         </LinearLayout>
