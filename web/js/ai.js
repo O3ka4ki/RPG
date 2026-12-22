@@ -93,12 +93,23 @@ export function buildUserContext(state, activityMap) {
     : '  - まだ記録なし';
 
   const todayDow = new Date().getDay();
-  const todayRoutine = WEEKLY_ROUTINES[todayDow];
+  const routines = state.weeklyRoutines || WEEKLY_ROUTINES;
+  const todayRoutine = routines[todayDow] || WEEKLY_ROUTINES[todayDow];
   const routineDone = Boolean(state.routineCompletions?.[`${todayStr}_day_${todayDow}`]);
+  const weeklyRoutineSummary = [1, 2, 3, 4, 5, 6, 0]
+    .map((d) => {
+      const r = routines[d] || WEEKLY_ROUTINES[d];
+      return `${r.dayName}(day=${d}):${r.title}[${r.difficulty}]`;
+    })
+    .join(' / ');
+
+  const questLines = (state.quests || []).length
+    ? state.quests.map((q) => `  - [${q.difficulty}] ${q.title}`).join('\n')
+    : '  - なし';
 
   const activeNodes = (state.nodes || [])
     .filter((n) => n.id !== 'root_main' && (n.level || 0) < (n.maxLevel || 1))
-    .slice(0, 12)
+    .slice(0, 15)
     .map((n) => `${CATEGORIES[n.category]?.shortName || n.category}:${n.title}(Lv.${n.level}/${n.maxLevel})`)
     .join(', ');
 
@@ -139,19 +150,33 @@ ${weekLines.join('\n')}
   カロリー収支(摂取 - 総消費): ${mealTotal.cal - Math.round(todayAct.totalCaloriesKcal || 0)}kcal
 - 今日の食事明細:
 ${mealLines}
-- 今日の曜日ルーティーン (${todayRoutine?.fullDay}): ${todayRoutine?.title} [${routineDone ? '完了済み' : '未完了'}]
-- 週間トレーニング構成: 月(プランシェ+胸), 火(懸垂), 水(足トレ), 木(逆立ち+腹筋), 金(懸垂), 土(ラン), 日(ストレッチ/予備)
+- 今日の曜日ルーティーン (${todayRoutine?.fullDay}, day=${todayDow}): ${todayRoutine?.title} [${routineDone ? '完了済み' : '未完了'}]
+- 週間ルーティーン一覧: ${weeklyRoutineSummary}
+- 現在のカスタムクエスト一覧:
+${questLines}
 - 進行中スキル目標の一部: ${activeNodes}
 
-【アプリ自動連携アクション（内部システム用・ユーザーにはタグ名やフォーマットを一切説明しないこと）】
-※「何を食べたか教えてくれれば自動で記録するよ」と自然に案内し、以下の内部タグ自体は会話本文で言及・解説しないでください。
-1. ユーザーが「〇〇を食べた/飲んだ」と実際に報告した、または食事の写真を送ってきた場合（アプリが自動で食事ログ＆PFCに即時登録する。複数品目なら複数行OK。単なる質問や説明のときは出力しない）:
+【アプリ自動操作コマンド（内部システム用・ユーザーにはコマンドやJSONの存在・記法を一切説明しないこと）】
+ユーザーから設定変更・タスク操作・食事報告・達成報告を依頼されたら、返答の末尾に以下の形式で1行1コマンド（複数行OK）を出力すると、アプリが即座に自動実行します。本文では「〇〇しておいたよ！」と自然に伝えてください。
+
+1. 食事の自動記録（食べ物の報告・写真添付時）:
    [MEAL: 料理名 | カロリー整数 | P整数 | F整数 | C整数]
-   ※本文でも「記録しておいたよ！」と自然に伝えてください。
-2. ユーザーが今後の相談でも覚えておくべき体質・怪我・好み・生活リズムを話した場合（アプリが自動で長期メモリに記憶する）:
+2. 長期メモリの自動記憶（体質・怪我・好み・生活リズム）:
    [MEMORY: 短く要約した記憶内容]
-3. 今日やると良い具体的なミニ行動を提案する場合（ユーザーがワンタップでクエスト追加できる）:
-   [QUEST: EASY|NORMAL|HARD | 短いクエスト名]`;
+3. クエストの任意提案（ユーザーが採用ボタンを選べる）:
+   [QUEST: EASY|NORMAL|HARD|BOSS | 短いクエスト名]
+4. アプリ設定・タスク・ボードの直接操作（ユーザーが依頼したとき即実行）:
+   [ACTION: {"type":"add_quest","title":"タスク名","difficulty":"EASY|NORMAL|HARD|BOSS"}]
+   [ACTION: {"type":"complete_quest","title":"クエスト名の一部"}]
+   [ACTION: {"type":"delete_quest","title":"クエスト名の一部"}]
+   [ACTION: {"type":"complete_routine","day":${todayDow}}]
+   [ACTION: {"type":"update_routine","day":0〜6,"title":"新しいメニュー名","difficulty":"EASY|NORMAL|HARD|BOSS"}]
+   [ACTION: {"type":"update_goals","steps":10000,"activeCalories":500,"exerciseMinutes":60}]
+   [ACTION: {"type":"upgrade_node","title":"ノード名の一部"}]
+   [ACTION: {"type":"add_node","title":"新ノード名","category":"calisthenics|running|lifestyle|english|economy","maxLevel":3,"parentTitle":"親ノード名の一部","desc":"達成条件"}]
+   [ACTION: {"type":"add_reward","name":"ご褒美名","icon":"🍜","cost":300}]
+   [ACTION: {"type":"update_profile","name":"名前","heightCm":"172","weightKg":"65","bodyGoal":"目標","persona":"partner|kansai|science|spartan|rpg_guide","customPrompt":"指示"}]
+   ※update_goals / update_profile は変更したい項目だけ含めればOK。dayは 0=日,1=月,2=火,3=水,4=木,5=金,6=土。`;
 }
 
 async function callGemini(body) {
@@ -296,13 +321,28 @@ export async function sendCoachChat(userMessage, imageFile, state, activityMap) 
   for (const m of cleanText.matchAll(memRegex)) {
     autoMemories.push(m[1].trim());
   }
+
+  const autoActions = [];
+  const actionRegex = /\[ACTION:\s*(\{[\s\S]*?\})\s*\]/gi;
+  for (const m of cleanText.matchAll(actionRegex)) {
+    try {
+      const parsed = JSON.parse(m[1]);
+      if (parsed && parsed.type) {
+        autoActions.push(parsed);
+      }
+    } catch (e) {
+      console.warn('[AI] Failed to parse ACTION JSON:', m[1], e);
+    }
+  }
+
   cleanText = cleanText
     .replace(mealRegex, '')
     .replace(memRegex, '')
+    .replace(actionRegex, '')
     .replace(/```\s*```/g, '')
     .replace(/`\s*`/g, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
-  return { text: cleanText, suggestedQuest, autoMeals, autoMemories };
+  return { text: cleanText, suggestedQuest, autoMeals, autoMemories, autoActions };
 }

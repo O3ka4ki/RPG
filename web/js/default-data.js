@@ -175,6 +175,7 @@ export function createInitialState() {
       memories: []
     },
     goals: { ...DEFAULT_GOALS },
+    weeklyRoutines: JSON.parse(JSON.stringify(WEEKLY_ROUTINES)),
     nodes: JSON.parse(JSON.stringify(DEFAULT_NODES)),
     quests: [
       { id: 'q_1', title: '25km LSD走（またはロングラン）を実施する', difficulty: 'HARD', xp: 120, gold: 60, completed: false },

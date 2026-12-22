@@ -246,7 +246,7 @@ function renderWeekBars() {
 }
 
 function buildRoutineTileHtml(dayIndex, state) {
-  const r = WEEKLY_ROUTINES[dayIndex];
+  const r = store.getRoutine(dayIndex);
   if (!r) return '';
   const done = Boolean(state.routineCompletions?.[`${formatLocalDate()}_day_${dayIndex}`]);
   return `
@@ -269,7 +269,7 @@ function buildRoutineTileHtml(dayIndex, state) {
 
 function renderTodayRoutine(state) {
   const todayDay = new Date().getDay();
-  document.getElementById('today-weekday-label').textContent = WEEKLY_ROUTINES[todayDay]?.fullDay || '';
+  document.getElementById('today-weekday-label').textContent = store.getRoutine(todayDay)?.fullDay || '';
   document.getElementById('today-routine-slot').innerHTML = buildRoutineTileHtml(todayDay, state);
 }
 
@@ -482,7 +482,16 @@ function renderAiChat(state) {
           `
         )
         .join('');
-      return `<div class="chat-bubble ${m.role === 'user' ? 'user' : 'model'}">${escapeHtml(m.text)}${mealsHtml}${memsHtml}${questHtml}</div>`;
+      const execHtml = (m.executedLogs || [])
+        .map(
+          (logText) => `
+            <div class="quest-suggest-box">
+              <span class="quest-suggest-label" style="color:#FFD60A;">⚡ ${escapeHtml(logText)}</span>
+            </div>
+          `
+        )
+        .join('');
+      return `<div class="chat-bubble ${m.role === 'user' ? 'user' : 'model'}">${escapeHtml(m.text)}${mealsHtml}${execHtml}${memsHtml}${questHtml}</div>`;
     })
     .join('');
 
@@ -1067,13 +1076,23 @@ function setupEvents() {
         }
       }
 
+      const executedLogs = [];
+      for (const act of res.autoActions || []) {
+        const logMsg = executeAiAction(act);
+        if (logMsg) executedLogs.push(logMsg);
+      }
+
       store.appendChatMessage('model', res.text, {
         suggestedQuest: res.suggestedQuest,
         recordedMeals,
-        recordedMemories
+        recordedMemories,
+        executedLogs
       });
 
-      if (recordedMeals.length > 0) {
+      if (executedLogs.length > 0) {
+        haptic(25);
+        showToast(`⚡ ${executedLogs[0]}`);
+      } else if (recordedMeals.length > 0) {
         haptic(25);
         const totalKcal = recordedMeals.reduce((s, m) => s + m.calories, 0);
         showToast(`🍽️ AIが食事を自動記録！ (${totalKcal}kcal / +${recordedMeals.length * 15} XP)`);
@@ -1104,6 +1123,96 @@ function setupEvents() {
     haptic(10);
     submitAiPrompt(chip.dataset.prompt);
   });
+}
+
+function executeAiAction(act) {
+  if (!act || !act.type) return null;
+  switch (act.type) {
+    case 'add_quest': {
+      if (!act.title) return null;
+      const diff = ['EASY', 'NORMAL', 'HARD', 'BOSS'].includes(String(act.difficulty).toUpperCase())
+        ? String(act.difficulty).toUpperCase()
+        : 'NORMAL';
+      store.addQuest(act.title, diff);
+      return `クエスト追加: ${act.title} (${diff})`;
+    }
+    case 'complete_quest': {
+      const done = store.completeQuestByTitle(act.title);
+      return done ? `クエスト完了: ${done.title} (+${done.xp} XP)` : null;
+    }
+    case 'delete_quest': {
+      const removed = store.deleteQuestByTitle(act.title);
+      return removed ? `クエスト削除: ${removed.title}` : null;
+    }
+    case 'complete_routine': {
+      const dayIdx = typeof act.day === 'number' ? act.day : new Date().getDay();
+      const done = store.completeRoutine(dayIdx);
+      return done ? `ルーティーン完了: ${done.title} (+${done.xp} XP)` : null;
+    }
+    case 'update_routine': {
+      const dayIdx = typeof act.day === 'number' ? act.day : new Date().getDay();
+      const updated = store.updateRoutine(dayIdx, {
+        title: act.title,
+        difficulty: act.difficulty
+      });
+      return updated ? `${updated.fullDay}のルーティーン変更: ${updated.title}` : null;
+    }
+    case 'update_goals': {
+      const cur = store.state.goals;
+      const nextSteps = act.steps ?? cur.steps;
+      const nextKcal = act.activeCalories ?? cur.activeCalories;
+      const nextEx = act.exerciseMinutes ?? cur.exerciseMinutes;
+      store.updateGoals(nextSteps, nextKcal, nextEx);
+      return `デイリー目標更新: ${Number(nextSteps).toLocaleString()}歩 / ${nextKcal}kcal / ${nextEx}分`;
+    }
+    case 'upgrade_node': {
+      const node = store.upgradeNodeByTitle(act.title);
+      return node ? `ボード強化: ${node.title} → Lv.${node.level}/${node.maxLevel}` : null;
+    }
+    case 'add_node': {
+      if (!act.title) return null;
+      const cat = act.category in CATEGORIES ? act.category : 'calisthenics';
+      let parentId = 'root_main';
+      if (act.parentTitle) {
+        const q = String(act.parentTitle).toLowerCase();
+        const found = store.state.nodes.find((n) => n.title.toLowerCase().includes(q));
+        if (found) parentId = found.id;
+      }
+      store.saveNode({
+        title: act.title,
+        category: cat,
+        icon: CATEGORIES[cat]?.icon || '⭐',
+        maxLevel: Math.max(1, Math.min(10, Number(act.maxLevel) || 3)),
+        parentId,
+        desc: act.desc || ''
+      });
+      return `ボードにノード追加: ${act.title}`;
+    }
+    case 'add_reward': {
+      if (!act.name) return null;
+      store.addReward(act.name, act.icon || '🎁', act.cost || 150);
+      return `ご褒美追加: ${act.name} (${act.cost || 150} G)`;
+    }
+    case 'update_profile': {
+      const changes = [];
+      if (act.name) {
+        store.updatePlayerName(act.name);
+        changes.push(`名前:${act.name}`);
+      }
+      const patch = {};
+      if (act.heightCm !== undefined) { patch.heightCm = String(act.heightCm); changes.push(`身長${act.heightCm}cm`); }
+      if (act.weightKg !== undefined) { patch.weightKg = String(act.weightKg); changes.push(`体重${act.weightKg}kg`); }
+      if (act.bodyGoal !== undefined) { patch.bodyGoal = String(act.bodyGoal); changes.push(`目標更新`); }
+      if (act.persona !== undefined) { patch.persona = String(act.persona); changes.push(`キャラ変更`); }
+      if (act.customPrompt !== undefined) { patch.customPrompt = String(act.customPrompt); changes.push(`カスタム指示更新`); }
+      if (Object.keys(patch).length > 0) {
+        store.updateAiProfile(patch);
+      }
+      return changes.length ? `プロフィール更新: ${changes.join(' / ')}` : null;
+    }
+    default:
+      return null;
+  }
 }
 
 // ==========================================================================

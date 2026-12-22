@@ -49,6 +49,7 @@ class RpgStore {
               memories: Array.isArray(parsed.aiProfile?.memories) ? parsed.aiProfile.memories : []
             },
             goals: { ...base.goals, ...(parsed.goals || {}) },
+            weeklyRoutines: { ...base.weeklyRoutines, ...(parsed.weeklyRoutines || {}) },
             routineCompletions: parsed.routineCompletions || {},
             claimedActivity: parsed.claimedActivity || {},
             meals: parsed.meals || {},
@@ -114,6 +115,7 @@ class RpgStore {
                 memories: Array.isArray(remote.aiProfile?.memories) ? remote.aiProfile.memories : []
               },
               goals: { ...base.goals, ...(remote.goals || {}) },
+              weeklyRoutines: { ...base.weeklyRoutines, ...(remote.weeklyRoutines || {}) },
               routineCompletions: remote.routineCompletions || {},
               claimedActivity: remote.claimedActivity || {},
               meals: remote.meals || {},
@@ -365,8 +367,37 @@ class RpgStore {
     return true;
   }
 
+  getRoutine(dayIndex) {
+    return this.state.weeklyRoutines?.[dayIndex] || WEEKLY_ROUTINES[dayIndex];
+  }
+
+  updateRoutine(dayIndex, patch) {
+    if (!this.state.weeklyRoutines) {
+      this.state.weeklyRoutines = JSON.parse(JSON.stringify(WEEKLY_ROUTINES));
+    }
+    const base = this.state.weeklyRoutines[dayIndex] || WEEKLY_ROUTINES[dayIndex];
+    if (!base) return null;
+    const rewardMap = {
+      EASY: { xp: 40, gold: 20 },
+      NORMAL: { xp: 50, gold: 25 },
+      HARD: { xp: 70, gold: 35 },
+      BOSS: { xp: 120, gold: 60 }
+    };
+    const nextDiff = patch.difficulty ? String(patch.difficulty).toUpperCase() : base.difficulty;
+    const r = rewardMap[nextDiff] || { xp: base.xp, gold: base.gold };
+    this.state.weeklyRoutines[dayIndex] = {
+      ...base,
+      title: patch.title ? String(patch.title).trim() : base.title,
+      difficulty: nextDiff,
+      xp: r.xp,
+      gold: r.gold
+    };
+    this.commit();
+    return this.state.weeklyRoutines[dayIndex];
+  }
+
   completeRoutine(dayIndex) {
-    const routine = WEEKLY_ROUTINES[dayIndex];
+    const routine = this.getRoutine(dayIndex);
     if (!routine) return null;
     const key = `${formatLocalDate()}_day_${dayIndex}`;
     if (this.state.routineCompletions[key]) return null;
@@ -375,6 +406,32 @@ class RpgStore {
     this.touchStreak();
     this.commit();
     return routine;
+  }
+
+  deleteQuestByTitle(queryTitle) {
+    const q = String(queryTitle || '').trim().toLowerCase();
+    if (!q) return null;
+    const idx = this.state.quests.findIndex((item) => item.title.toLowerCase().includes(q));
+    if (idx === -1) return null;
+    const [removed] = this.state.quests.splice(idx, 1);
+    this.commit();
+    return removed;
+  }
+
+  completeQuestByTitle(queryTitle) {
+    const q = String(queryTitle || '').trim().toLowerCase();
+    if (!q) return null;
+    const target = this.state.quests.find((item) => item.title.toLowerCase().includes(q));
+    if (!target) return null;
+    return this.completeQuest(target.id);
+  }
+
+  upgradeNodeByTitle(queryTitle) {
+    const q = String(queryTitle || '').trim().toLowerCase();
+    if (!q) return null;
+    const target = this.state.nodes.find((n) => n.title.toLowerCase().includes(q));
+    if (!target) return null;
+    return this.upgradeNode(target.id);
   }
 
   addQuest(title, difficulty) {
@@ -493,6 +550,7 @@ class RpgStore {
       suggestedQuest: actions?.suggestedQuest || null,
       recordedMeals: actions?.recordedMeals || [],
       recordedMemories: actions?.recordedMemories || [],
+      executedLogs: actions?.executedLogs || [],
       timestamp: Date.now()
     });
     if (this.state.chatHistory.length > 30) {
