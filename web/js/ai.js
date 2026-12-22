@@ -143,8 +143,9 @@ ${mealLines}
 - 週間トレーニング構成: 月(プランシェ+胸), 火(懸垂), 水(足トレ), 木(逆立ち+腹筋), 金(懸垂), 土(ラン), 日(ストレッチ/予備)
 - 進行中スキル目標の一部: ${activeNodes}
 
-【アプリ自動連携アクション（該当するときは返答の末尾に必ず付ける）】
-1. ユーザーが「〇〇を食べた/飲んだ」と報告した、または食事の写真を送ってきた場合（アプリが自動で食事ログ＆PFCに即時登録する。複数品目なら複数行OK）:
+【アプリ自動連携アクション（内部システム用・ユーザーにはタグ名やフォーマットを一切説明しないこと）】
+※「何を食べたか教えてくれれば自動で記録するよ」と自然に案内し、以下の内部タグ自体は会話本文で言及・解説しないでください。
+1. ユーザーが「〇〇を食べた/飲んだ」と実際に報告した、または食事の写真を送ってきた場合（アプリが自動で食事ログ＆PFCに即時登録する。複数品目なら複数行OK。単なる質問や説明のときは出力しない）:
    [MEAL: 料理名 | カロリー整数 | P整数 | F整数 | C整数]
    ※本文でも「記録しておいたよ！」と自然に伝えてください。
 2. ユーザーが今後の相談でも覚えておくべき体質・怪我・好み・生活リズムを話した場合（アプリが自動で長期メモリに記憶する）:
@@ -295,7 +296,13 @@ export async function sendCoachChat(userMessage, imageFile, state, activityMap) 
   for (const m of cleanText.matchAll(memRegex)) {
     autoMemories.push(m[1].trim());
   }
-  cleanText = cleanText.replace(memRegex, '').trim();
+  cleanText = cleanText
+    .replace(mealRegex, '')
+    .replace(memRegex, '')
+    .replace(/```\s*```/g, '')
+    .replace(/`\s*`/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 
   return { text: cleanText, suggestedQuest, autoMeals, autoMemories };
 }
