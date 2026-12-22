@@ -138,7 +138,6 @@ class HealthConnectManager(private val context: Context) {
         ExerciseSessionRecord.EXERCISE_TYPE_BIKING,
         ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY -> "cycling"
         ExerciseSessionRecord.EXERCISE_TYPE_CALISTHENICS -> "calisthenics"
-        ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING,
         ExerciseSessionRecord.EXERCISE_TYPE_WEIGHTLIFTING -> "strength"
         ExerciseSessionRecord.EXERCISE_TYPE_STRETCHING,
         ExerciseSessionRecord.EXERCISE_TYPE_YOGA -> "stretching"
@@ -153,7 +152,6 @@ class HealthConnectManager(private val context: Context) {
         ExerciseSessionRecord.EXERCISE_TYPE_BIKING,
         ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY -> "サイクリング"
         ExerciseSessionRecord.EXERCISE_TYPE_CALISTHENICS -> "自重トレーニング"
-        ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING,
         ExerciseSessionRecord.EXERCISE_TYPE_WEIGHTLIFTING -> "筋トレ"
         ExerciseSessionRecord.EXERCISE_TYPE_STRETCHING -> "ストレッチ"
         ExerciseSessionRecord.EXERCISE_TYPE_YOGA -> "ヨガ"
