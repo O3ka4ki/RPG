@@ -1,10 +1,14 @@
-const CACHE_NAME = 'rpg-status-v1';
+const CACHE_NAME = 'rpg-status-v2';
 const ASSETS = [
   './',
   './index.html',
   './css/style.css',
   './js/app.js',
   './js/activity.js',
+  './js/store.js',
+  './js/default-data.js',
+  './js/board.js',
+  './js/radar.js',
   './js/firebase-config.js',
   './manifest.json',
   './icons/icon.svg'

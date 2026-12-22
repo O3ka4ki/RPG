@@ -1,10 +1,10 @@
 {
-  "name": "Real-Life RPG Status",
+  "name": "RPG Status",
   "short_name": "RPG Status",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#090d16",
-  "theme_color": "#090d16",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "orientation": "portrait-primary",
   "icons": [
     {

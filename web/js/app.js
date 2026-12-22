@@ -1,63 +1,119 @@
-import { activityService, formatLocalDate, getLastNDates } from './activity.js';
+/**
+ * app.js - Apple Fitness Dark Mode 風 Real-Life RPG メインコントローラー
+ */
+import { CATEGORIES, WEEKLY_ROUTINES } from './default-data.js';
+import { store, formatLocalDate } from './store.js';
+import { activityService, getLastNDates } from './activity.js';
+import { DestinyBoardController } from './board.js';
+import { renderRadarSvg } from './radar.js';
 
-const DAILY_STEP_GOAL = 8000;
-const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'];
-
-const els = {
-  statusPill: document.getElementById('sync-status-pill'),
-  statusText: document.getElementById('sync-status-text'),
-  configWarning: document.getElementById('config-warning'),
-  todayDateLabel: document.getElementById('today-date-label'),
-  todaySteps: document.getElementById('today-steps'),
-  stepsGoalFill: document.getElementById('steps-goal-fill'),
-  stepsGoalPct: document.getElementById('steps-goal-pct'),
-  lastSyncText: document.getElementById('last-sync-text'),
-  sourceBadge: document.getElementById('source-badge'),
-  todayDistance: document.getElementById('today-distance'),
-  todayActiveKcal: document.getElementById('today-active-kcal'),
-  todayTotalKcal: document.getElementById('today-total-kcal'),
-  todayExerciseMin: document.getElementById('today-exercise-min'),
-  sessionCount: document.getElementById('session-count'),
-  sessionList: document.getElementById('session-list'),
-  weekAvgText: document.getElementById('week-avg-text'),
-  weekChart: document.getElementById('week-chart'),
-  btnRefresh: document.getElementById('btn-refresh'),
-  btnWriteTest: document.getElementById('btn-write-test'),
-  debugLog: document.getElementById('debug-log')
+const WEEKDAY_SHORT = ['日', '月', '火', '水', '木', '金', '土'];
+const TAB_TITLES = {
+  today: 'サマリー',
+  board: 'デスティニーボード',
+  stats: 'ステータス',
+  quests: 'クエスト',
+  shop: 'ショップ'
 };
 
-function setStatus(state, label) {
-  els.statusPill.dataset.state = state;
-  els.statusText.textContent = label;
-}
+let currentTab = 'today';
+let activityMap = {};
+let trendMetric = 'steps'; // 'steps' | 'activeCaloriesKcal' | 'exerciseMinutes'
+let selectedWeekday = new Date().getDay();
+let selectedNode = null;
+let boardController = null;
+let boardInitialized = false;
+let toastTimer = null;
 
-function formatDateTime(epochMs) {
-  if (!epochMs) return '未同期';
-  const d = new Date(epochMs);
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  const ss = String(d.getSeconds()).padStart(2, '0');
-  return `${d.getMonth() + 1}/${d.getDate()} ${hh}:${mm}:${ss}`;
-}
-
-function formatSourceLabel(source) {
-  if (source === 'android_health_connect') return 'Health Connect';
-  if (source === 'web_test') return 'Webテスト';
-  if (source === 'demo_data') return 'デモ表示';
-  return source || '--';
-}
-
-function renderDashboard(activityMap, mode) {
-  const todayStr = formatLocalDate();
-  els.todayDateLabel.textContent = todayStr;
-
-  els.configWarning.style.display = mode === 'demo' ? 'block' : 'none';
-  if (mode === 'online') {
-    setStatus('online', 'Firestore 接続中');
-  } else if (mode === 'demo') {
-    setStatus('demo', 'デモモード');
+function haptic(ms = 14) {
+  if (navigator.vibrate) {
+    try { navigator.vibrate(ms); } catch {}
   }
+}
 
+function showToast(msg) {
+  const el = document.getElementById('toast-pill');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+function openSheet(id) {
+  closeAllSheets();
+  const el = document.getElementById(id);
+  if (el) el.classList.add('active');
+}
+
+function closeAllSheets() {
+  document.querySelectorAll('.sheet-backdrop').forEach((s) => s.classList.remove('active'));
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+}
+
+// ==========================================================================
+// RING PROGRESS & ACTIVITY RANK
+// ==========================================================================
+function setRingProgress(circleId, circumference, ratio) {
+  const el = document.getElementById(circleId);
+  if (!el) return;
+  const clamped = Math.max(0, Math.min(1, ratio));
+  const offset = circumference * (1 - clamped);
+  el.style.strokeDashoffset = offset.toFixed(2);
+}
+
+function computeActivityRank(moveRatio, exRatio, stepsRatio) {
+  const avg = (Math.min(1.2, moveRatio) + Math.min(1.2, exRatio) + Math.min(1.2, stepsRatio)) / 3;
+  if (moveRatio >= 1 && exRatio >= 1 && stepsRatio >= 1) {
+    return { rank: 'RANK S', condition: '⚡ 3リング完全達成', color: '#FFD60A' };
+  }
+  if (avg >= 0.85) return { rank: 'RANK A', condition: '🔥 絶好調', color: '#92E82A' };
+  if (avg >= 0.55) return { rank: 'RANK B', condition: '✨ 良好ペース', color: '#00D7FF' };
+  if (avg >= 0.25) return { rank: 'RANK C', condition: '🚶 ウォームアップ中', color: '#FF9F0A' };
+  return { rank: 'REST', condition: '🛌 リカバリー中', color: '#98989D' };
+}
+
+// ==========================================================================
+// RENDERERS
+// ==========================================================================
+function renderHeader(state, syncStatus) {
+  const now = new Date();
+  const dateLabel = `${now.getMonth() + 1}月${now.getDate()}日（${WEEKDAY_SHORT[now.getDay()]}）`;
+  document.getElementById('header-date').textContent = dateLabel;
+  document.getElementById('header-title').textContent = TAB_TITLES[currentTab] || 'サマリー';
+  document.getElementById('header-lv').textContent = `Lv.${state.player.level}`;
+
+  const chip = document.getElementById('btn-sync-chip');
+  const label = document.getElementById('sync-label');
+  chip.dataset.state = syncStatus;
+  if (syncStatus === 'online') label.textContent = 'クラウド同期';
+  else if (syncStatus === 'syncing') label.textContent = '同期中...';
+  else if (syncStatus === 'error') label.textContent = '同期エラー';
+  else label.textContent = 'ローカル';
+}
+
+function renderPlayerCard(state) {
+  store.checkStreakExpiry();
+  const titleInfo = store.getPlayerTitle();
+
+  document.getElementById('player-name').textContent = state.player.name || 'Adventurer';
+  document.getElementById('player-title-sub').textContent = titleInfo.title;
+  document.getElementById('player-streak').textContent = state.player.streak?.current || 0;
+  document.getElementById('player-gold').textContent = (state.player.gold || 0).toLocaleString('ja-JP');
+  document.getElementById('player-level-label').textContent = `Level ${state.player.level}`;
+  document.getElementById('player-xp-label').textContent = `${state.player.xp} / ${state.player.nextXp} XP`;
+  const xpPct = Math.min(100, Math.round((state.player.xp / Math.max(1, state.player.nextXp)) * 100));
+  document.getElementById('player-xp-fill').style.width = `${xpPct}%`;
+}
+
+function renderActivitySection(state) {
+  const todayStr = formatLocalDate();
   const today = activityMap[todayStr] || {
     date: todayStr,
     steps: 0,
@@ -66,133 +122,628 @@ function renderDashboard(activityMap, mode) {
     totalCaloriesKcal: 0,
     exerciseMinutes: 0,
     sessions: [],
-    source: '--',
     updatedAt: 0
   };
 
+  const goals = state.goals;
+  const activeKcal = Math.round(Number(today.activeCaloriesKcal || 0));
+  const exMin = Math.round(Number(today.exerciseMinutes || 0));
   const steps = Math.round(Number(today.steps || 0));
-  const pct = Math.min(100, Math.round((steps / DAILY_STEP_GOAL) * 100));
+  const distKm = (Number(today.distanceMeters || 0) / 1000).toFixed(2);
+  const totalKcal = Math.round(Number(today.totalCaloriesKcal || 0));
 
-  els.todaySteps.textContent = steps.toLocaleString('ja-JP');
-  els.stepsGoalFill.style.width = `${pct}%`;
-  els.stepsGoalPct.textContent = `${pct}%`;
-  els.lastSyncText.textContent = today.updatedAt
-    ? `最終同期: ${formatDateTime(today.updatedAt)}`
-    : '最終同期: 今日のデータはまだ未受信です';
-  els.sourceBadge.textContent = formatSourceLabel(today.source);
+  // Rings (r=74 -> 464.96, r=55 -> 345.58, r=36 -> 226.19)
+  const moveRatio = activeKcal / Math.max(1, goals.activeCalories);
+  const exRatio = exMin / Math.max(1, goals.exerciseMinutes);
+  const stepsRatio = steps / Math.max(1, goals.steps);
 
-  const km = (Number(today.distanceMeters || 0) / 1000).toFixed(2);
-  els.todayDistance.textContent = km;
-  els.todayActiveKcal.textContent = Math.round(Number(today.activeCaloriesKcal || 0)).toLocaleString('ja-JP');
-  els.todayTotalKcal.textContent = Math.round(Number(today.totalCaloriesKcal || 0)).toLocaleString('ja-JP');
-  els.todayExerciseMin.textContent = Math.round(Number(today.exerciseMinutes || 0));
+  setRingProgress('ring-move', 464.96, moveRatio);
+  setRingProgress('ring-ex', 345.58, exRatio);
+  setRingProgress('ring-steps', 226.19, stepsRatio);
 
-  renderSessions(today.sessions || []);
-  renderWeekChart(activityMap);
-}
+  document.getElementById('val-active-kcal').textContent = activeKcal.toLocaleString('ja-JP');
+  document.getElementById('goal-active-kcal').textContent = goals.activeCalories.toLocaleString('ja-JP');
+  document.getElementById('val-ex-min').textContent = exMin.toLocaleString('ja-JP');
+  document.getElementById('goal-ex-min').textContent = goals.exerciseMinutes;
+  document.getElementById('val-steps').textContent = steps.toLocaleString('ja-JP');
+  document.getElementById('goal-steps').textContent = goals.steps.toLocaleString('ja-JP');
 
-function renderSessions(sessions) {
-  els.sessionCount.textContent = `${sessions.length}件`;
-  if (!sessions.length) {
-    els.sessionList.innerHTML =
-      '<p class="empty-text">記録されたワークアウトはまだありません（歩数や移動距離は上で計測中）</p>';
-    return;
+  document.getElementById('val-distance').textContent = distKm;
+  document.getElementById('val-total-kcal').textContent = totalKcal.toLocaleString('ja-JP');
+
+  const claimedToday = state.claimedActivity?.[todayStr]?.xp || 0;
+  document.getElementById('val-activity-xp').textContent = claimedToday.toLocaleString('ja-JP');
+
+  const rankInfo = computeActivityRank(moveRatio, exRatio, stepsRatio);
+  const rankBadge = document.getElementById('today-rank-badge');
+  rankBadge.textContent = rankInfo.rank;
+  rankBadge.style.color = rankInfo.color;
+  document.getElementById('condition-pill').textContent = rankInfo.condition;
+
+  const syncEl = document.getElementById('activity-last-sync');
+  if (today.updatedAt) {
+    const d = new Date(today.updatedAt);
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    syncEl.textContent = `Health Connect 同期: ${hh}:${mm}`;
+  } else {
+    syncEl.textContent = 'Health Connect 今日のデータ待機中';
   }
 
-  els.sessionList.innerHTML = sessions
-    .map((s) => {
-      const startLabel = s.startTime
-        ? new Date(s.startTime).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })
-        : '';
-      return `
-        <div class="session-item">
-          <div>
-            <div class="session-title">${escapeHtml(s.title || s.type || '運動')}</div>
-            <div class="session-time">${escapeHtml(startLabel)}</div>
+  // Sessions
+  const sessions = today.sessions || [];
+  document.getElementById('session-count-label').textContent = `${sessions.length}件`;
+  const sessionList = document.getElementById('session-list');
+  if (!sessions.length) {
+    sessionList.innerHTML = '<p class="empty-note">ワークアウト記録はありません（日常の歩数・移動は上で計測中）</p>';
+  } else {
+    sessionList.innerHTML = sessions
+      .map((s) => {
+        const t = s.startTime
+          ? new Date(s.startTime).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })
+          : '';
+        return `
+          <div class="row-tile">
+            <div class="row-tile-left">
+              <span class="row-tile-icon">🏃</span>
+              <div>
+                <div class="row-tile-title">${escapeHtml(s.title || s.type)}</div>
+                <div class="row-tile-sub">${escapeHtml(t)}</div>
+              </div>
+            </div>
+            <span class="done-pill tabular">${Math.round(Number(s.durationMinutes || 0))} 分</span>
           </div>
-          <div class="session-duration">${Math.round(Number(s.durationMinutes || 0))} 分</div>
-        </div>
-      `;
-    })
-    .join('');
+        `;
+      })
+      .join('');
+  }
+
+  renderWeekBars();
 }
 
-function renderWeekChart(activityMap) {
+function renderWeekBars() {
   const dates = getLastNDates(7);
   const todayStr = formatLocalDate();
-  const values = dates.map((d) => Math.round(Number(activityMap[d]?.steps || 0)));
-  const maxVal = Math.max(DAILY_STEP_GOAL, ...values, 1);
-  const avg = Math.round(values.reduce((a, b) => a + b, 0) / values.length);
+  const metricMeta = {
+    steps: { unit: '歩', color: '#00D7FF', fmt: (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${v}`) },
+    activeCaloriesKcal: { unit: 'kcal', color: '#FA114F', fmt: (v) => `${v}` },
+    exerciseMinutes: { unit: '分', color: '#92E82A', fmt: (v) => `${v}` }
+  }[trendMetric];
 
-  els.weekAvgText.textContent = `平均 ${avg.toLocaleString('ja-JP')} 歩`;
+  const vals = dates.map((d) => Math.round(Number(activityMap[d]?.[trendMetric] || 0)));
+  const total = vals.reduce((a, b) => a + b, 0);
+  const avg = Math.round(total / vals.length);
+  const maxVal = Math.max(...vals, 1);
 
-  els.weekChart.innerHTML = dates
-    .map((dateStr, idx) => {
-      const val = values[idx];
-      const heightPct = Math.max(4, Math.round((val / maxVal) * 100));
+  document.getElementById('trend-avg-label').textContent = `平均 ${avg.toLocaleString('ja-JP')} ${metricMeta.unit}`;
+  document.getElementById('trend-total-label').textContent = `合計 ${total.toLocaleString('ja-JP')} ${metricMeta.unit}`;
+
+  document.getElementById('week-bars').innerHTML = dates
+    .map((dateStr, i) => {
+      const val = vals[i];
+      const pct = Math.max(5, Math.round((val / maxVal) * 100));
       const d = new Date(`${dateStr}T00:00:00`);
-      const dayLabel = WEEKDAY_LABELS[d.getDay()];
-      const shortVal = val >= 1000 ? `${(val / 1000).toFixed(1)}k` : `${val}`;
       const isToday = dateStr === todayStr;
-
       return `
-        <div class="week-bar-col ${isToday ? 'is-today' : ''}">
-          <span class="week-bar-val">${shortVal}</span>
-          <div class="week-bar-track">
-            <div class="week-bar-fill" style="height: ${heightPct}%;"></div>
-          </div>
-          <span class="week-bar-day">${dayLabel}</span>
+        <div class="bar-col ${isToday ? 'is-today' : ''}" style="--bar-color: ${metricMeta.color}">
+          <span class="bar-num tabular">${metricMeta.fmt(val)}</span>
+          <div class="bar-track"><div class="bar-fill" style="height: ${pct}%;"></div></div>
+          <span class="bar-day">${WEEKDAY_SHORT[d.getDay()]}</span>
         </div>
       `;
     })
     .join('');
 }
 
-function escapeHtml(str) {
-  return String(str)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
+function buildRoutineTileHtml(dayIndex, state) {
+  const r = WEEKLY_ROUTINES[dayIndex];
+  if (!r) return '';
+  const done = Boolean(state.routineCompletions?.[`${formatLocalDate()}_day_${dayIndex}`]);
+  return `
+    <div class="row-tile">
+      <div class="row-tile-left">
+        <span class="row-tile-icon">${r.icon}</span>
+        <div>
+          <div class="row-tile-title">${escapeHtml(r.title)}</div>
+          <div class="row-tile-sub">+${r.xp} XP ・ +${r.gold} G</div>
+        </div>
+      </div>
+      ${
+        done
+          ? '<span class="done-pill">完了済み</span>'
+          : `<button class="btn-complete-pill" data-complete-routine="${dayIndex}">完了</button>`
+      }
+    </div>
+  `;
 }
 
-function start() {
-  activityService.subscribeRecentDays(
-    7,
-    (data, mode) => renderDashboard(data, mode),
-    (err) => {
-      setStatus('error', '同期エラー');
-      els.debugLog.style.color = '#fb7185';
-      els.debugLog.textContent = `Firestore エラー: ${err.message}`;
+function renderTodayRoutine(state) {
+  const todayDay = new Date().getDay();
+  document.getElementById('today-weekday-label').textContent = WEEKLY_ROUTINES[todayDay]?.fullDay || '';
+  document.getElementById('today-routine-slot').innerHTML = buildRoutineTileHtml(todayDay, state);
+}
+
+function renderStatsTab(state) {
+  const { averages, overallAvg } = store.getCategoryScores();
+  const titleInfo = store.getPlayerTitle();
+
+  document.getElementById('stats-overall-score').textContent = `${overallAvg.toFixed(1)}%`;
+  document.getElementById('stats-title-name').textContent = titleInfo.title;
+  document.getElementById('stats-title-desc').textContent = titleInfo.desc;
+
+  renderRadarSvg(document.getElementById('radar-container'), averages);
+
+  document.getElementById('category-bars-list').innerHTML = Object.entries(CATEGORIES)
+    .map(([key, info]) => {
+      const score = averages[key] || 0;
+      return `
+        <div class="cat-bar-item">
+          <div class="cat-bar-top">
+            <span>${info.icon} ${info.name}</span>
+            <span class="tabular" style="color: ${info.color}">${score.toFixed(1)}%</span>
+          </div>
+          <div class="xp-track">
+            <div class="xp-fill" style="width: ${score}%; background: ${info.color};"></div>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  // Weekly activity summary
+  const dates = getLastNDates(7);
+  let sumSteps = 0;
+  let sumDist = 0;
+  let sumActive = 0;
+  let goalDays = 0;
+  dates.forEach((d) => {
+    const rec = activityMap[d];
+    if (!rec) return;
+    sumSteps += Number(rec.steps || 0);
+    sumDist += Number(rec.distanceMeters || 0);
+    sumActive += Number(rec.activeCaloriesKcal || 0);
+    if (Number(rec.steps || 0) >= state.goals.steps) goalDays++;
+  });
+
+  document.getElementById('weekly-summary-grid').innerHTML = `
+    <div class="mini-metric">
+      <span class="mini-metric-label">週間合計歩数</span>
+      <strong class="mini-metric-val color-steps tabular">${Math.round(sumSteps).toLocaleString('ja-JP')} <small>歩</small></strong>
+    </div>
+    <div class="mini-metric">
+      <span class="mini-metric-label">週間移動距離</span>
+      <strong class="mini-metric-val tabular">${(sumDist / 1000).toFixed(1)} <small>km</small></strong>
+    </div>
+    <div class="mini-metric">
+      <span class="mini-metric-label">週間アクティブ消費</span>
+      <strong class="mini-metric-val color-move tabular">${Math.round(sumActive).toLocaleString('ja-JP')} <small>kcal</small></strong>
+    </div>
+    <div class="mini-metric">
+      <span class="mini-metric-label">歩数目標クリア日数</span>
+      <strong class="mini-metric-val color-ex tabular">${goalDays} <small>/ 7 日</small></strong>
+    </div>
+  `;
+}
+
+function renderQuestsTab(state) {
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  document.getElementById('weekday-pills').innerHTML = order
+    .map((dayIdx) => {
+      const r = WEEKLY_ROUTINES[dayIdx];
+      return `<button class="day-pill ${selectedWeekday === dayIdx ? 'active' : ''}" data-day="${dayIdx}">${r.dayName}</button>`;
+    })
+    .join('');
+
+  document.getElementById('selected-routine-slot').innerHTML = buildRoutineTileHtml(selectedWeekday, state);
+
+  const list = document.getElementById('quest-list');
+  if (!state.quests.length) {
+    list.innerHTML = '<p class="empty-note">カスタムクエストはありません。「＋ 追加」から作成できます。</p>';
+  } else {
+    list.innerHTML = state.quests
+      .map(
+        (q) => `
+          <div class="row-tile">
+            <div class="row-tile-left">
+              <span class="row-tile-icon">🎯</span>
+              <div>
+                <div class="row-tile-title">${escapeHtml(q.title)}</div>
+                <div class="row-tile-sub">${q.difficulty} ・ +${q.xp} XP ・ +${q.gold} G</div>
+              </div>
+            </div>
+            <button class="btn-complete-pill" data-complete-quest="${q.id}">完了</button>
+          </div>
+        `
+      )
+      .join('');
+  }
+}
+
+function renderShopTab(state) {
+  document.getElementById('shop-gold-amount').textContent = (state.player.gold || 0).toLocaleString('ja-JP');
+  document.getElementById('rewards-grid').innerHTML = state.rewards
+    .map((r) => {
+      const canBuy = (state.player.gold || 0) >= r.cost;
+      return `
+        <div class="reward-card">
+          <div class="reward-icon">${escapeHtml(r.icon)}</div>
+          <div class="reward-name">${escapeHtml(r.name)}</div>
+          <div class="reward-cost tabular">🪙 ${r.cost.toLocaleString('ja-JP')} G</div>
+          <button class="btn-buy" data-buy-reward="${r.id}" ${canBuy ? '' : 'disabled'}>
+            ${canBuy ? '交換する' : 'ゴールド不足'}
+          </button>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function renderAll(state = store.state, syncStatus = store.syncStatus) {
+  renderHeader(state, syncStatus);
+  renderPlayerCard(state);
+  renderActivitySection(state);
+  renderTodayRoutine(state);
+  renderStatsTab(state);
+  renderQuestsTab(state);
+  renderShopTab(state);
+  if (boardController) {
+    boardController.render(state.nodes);
+  }
+}
+
+// ==========================================================================
+// NODE SHEETS
+// ==========================================================================
+function openNodeDetailSheet(node) {
+  selectedNode = node;
+  const cat = CATEGORIES[node.category] || CATEGORIES.calisthenics;
+  const parent = node.parentId ? store.state.nodes.find((n) => n.id === node.parentId) : null;
+  const unlocked = !parent || (parent.level || 0) > 0;
+  const cur = node.level || 0;
+  const max = node.maxLevel || 1;
+
+  document.getElementById('sheet-node-cat').textContent = `${cat.icon} ${cat.name} ・ ${node.stage || ''}`;
+  document.getElementById('sheet-node-title').textContent = node.title;
+  document.getElementById('sheet-node-desc').textContent = node.desc || '説明なし';
+  document.getElementById('sheet-node-lvl').textContent = `${cur} / ${max}`;
+  document.getElementById('sheet-node-bar').style.width = `${Math.round((cur / max) * 100)}%`;
+
+  const upBtn = document.getElementById('btn-upgrade-node');
+  if (cur >= max) {
+    upBtn.disabled = true;
+    upBtn.textContent = '✨ MASTERED（最高レベル達成）';
+  } else if (!unlocked) {
+    upBtn.disabled = true;
+    upBtn.textContent = '🔒 前提ノードを先に1段階クリアしてください';
+  } else {
+    upBtn.disabled = false;
+    upBtn.textContent = `✨ ステップアップ (${cur + 1}/${max}) +40 XP`;
+  }
+
+  document.getElementById('btn-delete-node').style.display = node.id === 'root_main' ? 'none' : 'block';
+  openSheet('sheet-node');
+}
+
+function openEditNodeSheet(node = null) {
+  const select = document.getElementById('input-node-parent');
+  select.innerHTML = '<option value="">(なし)</option>';
+  store.state.nodes.forEach((n) => {
+    if (node && n.id === node.id) return;
+    const opt = document.createElement('option');
+    opt.value = n.id;
+    opt.textContent = `${n.icon || '⭐'} ${n.title}`;
+    select.appendChild(opt);
+  });
+
+  document.getElementById('edit-node-heading').textContent = node ? 'ノードを編集' : 'ノードを追加';
+  document.getElementById('input-node-id').value = node ? node.id : '';
+  document.getElementById('input-node-title').value = node ? node.title : '';
+  document.getElementById('input-node-cat').value = node ? node.category : 'calisthenics';
+  document.getElementById('input-node-max').value = node ? node.maxLevel : 3;
+  document.getElementById('input-node-parent').value = node ? node.parentId || '' : 'root_main';
+  document.getElementById('input-node-desc').value = node ? node.desc || '' : '';
+
+  openSheet('sheet-edit-node');
+}
+
+// ==========================================================================
+// EVENT WIRING
+// ==========================================================================
+function setupEvents() {
+  // Bottom Tabs
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.tab;
+      if (!next) return;
+      haptic(10);
+      currentTab = next;
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.tab-view').forEach((v) => v.classList.toggle('active', v.id === `view-${next}`));
+      renderHeader(store.state, store.syncStatus);
+
+      if (next === 'board' && boardController) {
+        boardController.render(store.state.nodes);
+        if (!boardInitialized) {
+          boardInitialized = true;
+          requestAnimationFrame(() => boardController.focusOnNode('root_main', 0.68));
+        }
+      }
+    });
+  });
+
+  // Close Sheets
+  document.querySelectorAll('[data-close-sheet]').forEach((btn) => {
+    btn.addEventListener('click', closeAllSheets);
+  });
+  document.querySelectorAll('.sheet-backdrop').forEach((bg) => {
+    bg.addEventListener('click', (e) => {
+      if (e.target === bg) closeAllSheets();
+    });
+  });
+
+  // Trend metric segmented control
+  document.getElementById('trend-metric-switch').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    haptic(8);
+    trendMetric = btn.dataset.metric;
+    document.querySelectorAll('#trend-metric-switch .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    renderWeekBars();
+  });
+
+  // Delegated clicks for routine/quest/reward buttons
+  document.body.addEventListener('click', (e) => {
+    const routineBtn = e.target.closest('[data-complete-routine]');
+    if (routineBtn) {
+      const dayIdx = Number(routineBtn.dataset.completeRoutine);
+      const done = store.completeRoutine(dayIdx);
+      if (done) {
+        haptic(25);
+        showToast(`✅ ${done.title} 完了！ +${done.xp} XP / +${done.gold} G`);
+      }
+      return;
+    }
+
+    const questBtn = e.target.closest('[data-complete-quest]');
+    if (questBtn) {
+      const done = store.completeQuest(questBtn.dataset.completeQuest);
+      if (done) {
+        haptic(25);
+        showToast(`🎉 クエスト達成！ +${done.xp} XP / +${done.gold} G`);
+      }
+      return;
+    }
+
+    const dayPill = e.target.closest('[data-day]');
+    if (dayPill) {
+      haptic(8);
+      selectedWeekday = Number(dayPill.dataset.day);
+      renderQuestsTab(store.state);
+      return;
+    }
+
+    const buyBtn = e.target.closest('[data-buy-reward]');
+    if (buyBtn) {
+      const bought = store.buyReward(buyBtn.dataset.buyReward);
+      if (bought) {
+        haptic(30);
+        showToast(`🎁 「${bought.name}」を交換しました！`);
+      }
+    }
+  });
+
+  // Board controls
+  document.getElementById('board-jump-pills').addEventListener('click', (e) => {
+    const pill = e.target.closest('.jump-pill');
+    if (!pill || !boardController) return;
+    haptic(8);
+    document.querySelectorAll('.jump-pill').forEach((p) => p.classList.toggle('active', p === pill));
+    const target = pill.dataset.target;
+    boardController.focusOnNode(target, target === 'root_main' ? 0.68 : 0.92);
+  });
+
+  document.getElementById('btn-zoom-in').addEventListener('click', () => boardController?.zoomBy(1.22));
+  document.getElementById('btn-zoom-out').addEventListener('click', () => boardController?.zoomBy(0.82));
+  document.getElementById('btn-zoom-center').addEventListener('click', () => boardController?.focusOnNode('root_main', 0.68));
+  document.getElementById('btn-board-add').addEventListener('click', () => openEditNodeSheet(null));
+
+  // Node detail actions
+  document.getElementById('btn-upgrade-node').addEventListener('click', () => {
+    if (!selectedNode) return;
+    const upgraded = store.upgradeNode(selectedNode.id);
+    if (upgraded) {
+      haptic(30);
+      showToast(`✨ ${upgraded.title} Lv.${upgraded.level} 達成！`);
+      openNodeDetailSheet(upgraded);
+    }
+  });
+  document.getElementById('btn-edit-node').addEventListener('click', () => {
+    if (selectedNode) openEditNodeSheet(selectedNode);
+  });
+  document.getElementById('btn-delete-node').addEventListener('click', () => {
+    if (!selectedNode) return;
+    if (confirm(`「${selectedNode.title}」を削除しますか？`)) {
+      store.deleteNode(selectedNode.id);
+      closeAllSheets();
+      showToast('ノードを削除しました');
+    }
+  });
+
+  // Forms
+  document.getElementById('form-node').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = document.getElementById('input-node-id').value;
+    const cat = document.getElementById('input-node-cat').value;
+    store.saveNode({
+      id: id || undefined,
+      title: document.getElementById('input-node-title').value.trim(),
+      category: cat,
+      icon: CATEGORIES[cat]?.icon || '⭐',
+      maxLevel: Number(document.getElementById('input-node-max').value) || 3,
+      parentId: document.getElementById('input-node-parent').value || null,
+      desc: document.getElementById('input-node-desc').value.trim()
+    });
+    closeAllSheets();
+    showToast(id ? 'ノードを更新しました' : 'ノードを追加しました');
+  });
+
+  document.getElementById('btn-edit-goals').addEventListener('click', () => {
+    document.getElementById('input-goal-kcal').value = store.state.goals.activeCalories;
+    document.getElementById('input-goal-ex').value = store.state.goals.exerciseMinutes;
+    document.getElementById('input-goal-steps').value = store.state.goals.steps;
+    openSheet('sheet-goals');
+  });
+
+  document.getElementById('form-goals').addEventListener('submit', (e) => {
+    e.preventDefault();
+    store.updateGoals(
+      document.getElementById('input-goal-steps').value,
+      document.getElementById('input-goal-kcal').value,
+      document.getElementById('input-goal-ex').value
+    );
+    closeAllSheets();
+    showToast('デイリーリング目標を更新しました');
+  });
+
+  document.getElementById('btn-open-add-quest').addEventListener('click', () => openSheet('sheet-quest'));
+  document.getElementById('form-quest').addEventListener('submit', (e) => {
+    e.preventDefault();
+    store.addQuest(
+      document.getElementById('input-quest-title').value,
+      document.getElementById('input-quest-diff').value
+    );
+    e.target.reset();
+    closeAllSheets();
+    showToast('クエストを追加しました');
+  });
+
+  document.getElementById('btn-open-add-reward').addEventListener('click', () => openSheet('sheet-reward'));
+  document.getElementById('form-reward').addEventListener('submit', (e) => {
+    e.preventDefault();
+    store.addReward(
+      document.getElementById('input-reward-name').value,
+      document.getElementById('input-reward-icon').value,
+      document.getElementById('input-reward-cost').value
+    );
+    e.target.reset();
+    closeAllSheets();
+    showToast('ご褒美を追加しました');
+  });
+
+  document.getElementById('btn-profile-edit').addEventListener('click', () => {
+    document.getElementById('input-player-name').value = store.state.player.name || '';
+    openSheet('sheet-profile');
+  });
+
+  document.getElementById('form-profile').addEventListener('submit', (e) => {
+    e.preventDefault();
+    store.updatePlayerName(document.getElementById('input-player-name').value);
+    closeAllSheets();
+    showToast('プロフィールを更新しました');
+  });
+
+  // Refresh & Sync
+  document.getElementById('btn-refresh-activity').addEventListener('click', async () => {
+    haptic(12);
+    const res = await activityService.fetchOnce(7);
+    activityMap = res.data || {};
+    const gained = store.reconcileDailyActivity(activityMap[formatLocalDate()]);
+    renderAll();
+    if (gained) {
+      showToast(`🔥 活動XP反映！ +${gained.deltaXp} XP / +${gained.deltaGold} G`);
+    } else {
+      showToast('最新の活動データを取得しました');
+    }
+  });
+
+  const doCloudSync = async () => {
+    haptic(12);
+    const ok = await store.pushCloudNow();
+    showToast(ok ? '☁️ Firestore と同期しました' : '同期に失敗しました');
+  };
+  document.getElementById('btn-sync-chip').addEventListener('click', doCloudSync);
+  document.getElementById('btn-force-sync').addEventListener('click', doCloudSync);
+
+  // Export / Import / Reset
+  document.getElementById('btn-export-json').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(store.state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `rpg_status_backup_${formatLocalDate()}.json`;
+    a.click();
+    showToast('バックアップを出力しました');
+  });
+
+  document.getElementById('input-import-json').addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        store.importState(JSON.parse(reader.result));
+        showToast('バックアップを復元しました');
+      } catch (err) {
+        showToast(`復元エラー: ${err.message}`);
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  document.getElementById('btn-reset-all').addEventListener('click', () => {
+    if (confirm('RPGデータ（レベル・ツリー進捗・クエスト）を初期化しますか？\n※Health Connectの歩数ログは消えません。')) {
+      store.resetAll();
+      showToast('RPGデータを初期化しました');
+    }
+  });
+}
+
+// ==========================================================================
+// BOOTSTRAP
+// ==========================================================================
+function boot() {
+  boardController = new DestinyBoardController(
+    document.getElementById('board-viewport'),
+    document.getElementById('board-canvas'),
+    document.getElementById('board-svg'),
+    document.getElementById('board-nodes'),
+    {
+      onNodeClick: (node) => openNodeDetailSheet(node),
+      onNodeMoved: () => store.commit()
     }
   );
 
-  els.btnRefresh.addEventListener('click', async () => {
-    try {
-      const res = await activityService.fetchOnce(7);
-      renderDashboard(res.data, res.mode);
-      els.debugLog.style.color = '#34d399';
-      els.debugLog.textContent = `再取得完了 (${new Date().toLocaleTimeString('ja-JP')})`;
-    } catch (err) {
-      els.debugLog.style.color = '#fb7185';
-      els.debugLog.textContent = `再取得失敗: ${err.message}`;
-    }
+  store.onLevelUpCallback = (newLv) => {
+    haptic(50);
+    showToast(`🎉 LEVEL UP! Level ${newLv} に到達！`);
+  };
+
+  store.subscribe((state, syncStatus) => {
+    renderAll(state, syncStatus);
   });
 
-  els.btnWriteTest.addEventListener('click', async () => {
-    els.btnWriteTest.disabled = true;
-    try {
-      const written = await activityService.writeTestToday();
-      els.debugLog.style.color = '#34d399';
-      els.debugLog.textContent = `Firestore へ送信成功: ${written.date} / ${written.steps} 歩`;
-    } catch (err) {
-      els.debugLog.style.color = '#fb7185';
-      els.debugLog.textContent = err.message;
-    } finally {
-      els.btnWriteTest.disabled = false;
+  setupEvents();
+  renderAll();
+  store.initCloudSync();
+
+  activityService.subscribeRecentDays(
+    7,
+    (data) => {
+      activityMap = data || {};
+      const todayRec = activityMap[formatLocalDate()];
+      const gained = store.reconcileDailyActivity(todayRec);
+      renderAll();
+      if (gained) {
+        showToast(
+          gained.allRingsClosed
+            ? `🏆 3リング完全達成ボーナス！ +${gained.deltaXp} XP / +${gained.deltaGold} G`
+            : `⚡ 今日の動きが反映されました！ +${gained.deltaXp} XP / +${gained.deltaGold} G`
+        );
+      }
+    },
+    (err) => {
+      console.error('Activity subscription error:', err);
     }
-  });
+  );
 }
 
-start();
+boot();

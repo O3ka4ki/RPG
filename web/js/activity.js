@@ -18,7 +18,7 @@
  */
 
 import { firebaseConfig, isFirebaseConfigured } from './firebase-config.js';
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { getApps, initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import {
   getFirestore,
   collection,
@@ -95,7 +95,7 @@ class ActivityService {
       return false;
     }
     if (!this.db) {
-      const app = initializeApp(firebaseConfig);
+      const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
       this.db = getFirestore(app);
     }
     this.mode = 'online';
