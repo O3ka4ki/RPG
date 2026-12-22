@@ -8,7 +8,8 @@ import { getLastNDates } from './activity.js';
 
 const KEY_STORAGE = 'rpg_gemini_api_key_v1';
 const MODEL_STORAGE = 'rpg_gemini_model_v1';
-const DEFAULT_MODEL = 'gemini-2.5-flash';
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+const LEGACY_MODELS = new Set(['gemini-2.5-flash', 'gemini-2.5-pro']);
 
 export function getGeminiApiKey() {
   return (localStorage.getItem(KEY_STORAGE) || '').trim();
@@ -21,7 +22,12 @@ export function setGeminiApiKey(key) {
 }
 
 export function getGeminiModel() {
-  return localStorage.getItem(MODEL_STORAGE) || DEFAULT_MODEL;
+  const saved = (localStorage.getItem(MODEL_STORAGE) || '').trim();
+  if (!saved || LEGACY_MODELS.has(saved)) {
+    localStorage.setItem(MODEL_STORAGE, DEFAULT_MODEL);
+    return DEFAULT_MODEL;
+  }
+  return saved;
 }
 
 export function setGeminiModel(model) {
