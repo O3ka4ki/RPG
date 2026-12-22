@@ -2,7 +2,7 @@
  * ai.js - 専属AIフィットネス＆RPGパートナー (Gemini API)
  * APIキーは端末内 localStorage のみに保存し、Firestore や GitHub には送信しません。
  */
-import { CATEGORIES, WEEKLY_ROUTINES } from './default-data.js';
+import { AI_PERSONAS, CATEGORIES, WEEKLY_ROUTINES } from './default-data.js';
 import { formatLocalDate } from './store.js';
 import { getLastNDates } from './activity.js';
 
@@ -102,11 +102,31 @@ export function buildUserContext(state, activityMap) {
     .map((n) => `${CATEGORIES[n.category]?.shortName || n.category}:${n.title}(Lv.${n.level}/${n.maxLevel})`)
     .join(', ');
 
+  const profile = state.aiProfile || {};
+  const personaObj = AI_PERSONAS[profile.persona] || AI_PERSONAS.partner;
+  const bodyLine = [
+    profile.heightCm ? `身長${profile.heightCm}cm` : null,
+    profile.weightKg ? `体重${profile.weightKg}kg` : null,
+    profile.bodyGoal ? `目標:${profile.bodyGoal}` : null
+  ]
+    .filter(Boolean)
+    .join(' / ') || '未設定';
+  const memoryLines =
+    Array.isArray(profile.memories) && profile.memories.length
+      ? profile.memories.map((m) => `  - ${m}`).join('\n')
+      : '  - まだ登録なし';
+  const customRule = profile.customPrompt ? `\n【ユーザーからのカスタム指示（最優先で従う）】\n${profile.customPrompt}` : '';
+
   return `あなたはユーザーの専属フィットネス＆ライフログRPGコーチです。
-日本語でフレンドリーかつ簡潔・具体的にアドバイスしてください（長文になりすぎないようスマホで読みやすく箇条書きや太字を活用）。
+【キャラクター・口調設定】
+${personaObj.instruction}
+日本語でスマホ画面でも読みやすく簡潔・具体的に回答してください。${customRule}
 
 【ユーザー最新ステータス (${todayStr})】
 - プレイヤー: ${state.player.name} (Lv.${state.player.level}, 連続${state.player.streak?.current || 0}日, 所持${state.player.gold}G)
+- 体格・目標: ${bodyLine}
+- 覚えておくべき長期メモリ（怪我・好み・生活リズムなど）:
+${memoryLines}
 - 今日の動き (Health Connect):
   歩数: ${Math.round(todayAct.steps || 0)}歩 (目標 ${state.goals.steps}歩)
   移動距離: ${(Number(todayAct.distanceMeters || 0) / 1000).toFixed(2)}km
@@ -123,10 +143,13 @@ ${mealLines}
 - 週間トレーニング構成: 月(プランシェ+胸), 火(懸垂), 水(足トレ), 木(逆立ち+腹筋), 金(懸垂), 土(ラン), 日(ストレッチ/予備)
 - 進行中スキル目標の一部: ${activeNodes}
 
-【出力ルール】
-- ユーザーの実際の歩数・消費カロリー・食事・疲労感を踏まえて、現実的で前向きな提案をする。
-- もし今日取り組むと良さそうな具体的なミニ行動があれば、返答の末尾に1行だけ次の形式で提案してよい（任意）:
-  [QUEST: EASY|NORMAL|HARD | 短いクエスト名]`;
+【アプリ連携タグ（該当するときだけ返答の末尾に1行ずつ付けてよい・任意）】
+1. 今日やると良い具体的なミニ行動を提案する場合:
+   [QUEST: EASY|NORMAL|HARD | 短いクエスト名]
+2. ユーザーが「〇〇を食べた/飲んだ」とテキストで食事報告してきた場合（推定値で記録ボタンを出す）:
+   [MEAL: 料理名 | カロリー整数 | P整数 | F整数 | C整数]
+3. ユーザーが今後の相談でも覚えておくべき体質・怪我・好み・生活リズムを話した場合:
+   [MEMORY: 短く要約した記憶内容]`;
 }
 
 async function callGemini(body) {
@@ -240,17 +263,38 @@ export async function sendCoachChat(userMessage, imageFile, state, activityMap) 
     generationConfig: { temperature: 0.7 }
   });
 
-  // 任意の [QUEST: DIFF | タイトル] タグを抽出
+  // 任意のアプリ連携タグを抽出 ([QUEST], [MEAL], [MEMORY])
   let suggestedQuest = null;
+  let suggestedMeal = null;
+  let suggestedMemory = null;
   let cleanText = reply;
-  const match = reply.match(/\[QUEST:\s*(EASY|NORMAL|HARD|BOSS)\s*\|\s*([^\]]+)\]/i);
-  if (match) {
+
+  const questMatch = cleanText.match(/\[QUEST:\s*(EASY|NORMAL|HARD|BOSS)\s*\|\s*([^\]]+)\]/i);
+  if (questMatch) {
     suggestedQuest = {
-      difficulty: match[1].toUpperCase(),
-      title: match[2].trim()
+      difficulty: questMatch[1].toUpperCase(),
+      title: questMatch[2].trim()
     };
-    cleanText = reply.replace(match[0], '').trim();
+    cleanText = cleanText.replace(questMatch[0], '').trim();
   }
 
-  return { text: cleanText, suggestedQuest };
+  const mealMatch = cleanText.match(/\[MEAL:\s*([^|\]]+)\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\]/i);
+  if (mealMatch) {
+    suggestedMeal = {
+      name: mealMatch[1].trim(),
+      calories: Number(mealMatch[2]),
+      protein: Number(mealMatch[3]),
+      fat: Number(mealMatch[4]),
+      carbs: Number(mealMatch[5])
+    };
+    cleanText = cleanText.replace(mealMatch[0], '').trim();
+  }
+
+  const memMatch = cleanText.match(/\[MEMORY:\s*([^\]]+)\]/i);
+  if (memMatch) {
+    suggestedMemory = memMatch[1].trim();
+    cleanText = cleanText.replace(memMatch[0], '').trim();
+  }
+
+  return { text: cleanText, suggestedQuest, suggestedMeal, suggestedMemory };
 }

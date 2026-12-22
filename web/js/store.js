@@ -43,6 +43,11 @@ class RpgStore {
             ...base,
             ...parsed,
             player: { ...base.player, ...parsed.player, streak: { ...base.player.streak, ...(parsed.player.streak || {}) } },
+            aiProfile: {
+              ...base.aiProfile,
+              ...(parsed.aiProfile || {}),
+              memories: Array.isArray(parsed.aiProfile?.memories) ? parsed.aiProfile.memories : []
+            },
             goals: { ...base.goals, ...(parsed.goals || {}) },
             routineCompletions: parsed.routineCompletions || {},
             claimedActivity: parsed.claimedActivity || {},
@@ -103,6 +108,11 @@ class RpgStore {
               ...base,
               ...remote,
               player: { ...base.player, ...remote.player, streak: { ...base.player.streak, ...(remote.player.streak || {}) } },
+              aiProfile: {
+                ...base.aiProfile,
+                ...(remote.aiProfile || {}),
+                memories: Array.isArray(remote.aiProfile?.memories) ? remote.aiProfile.memories : []
+              },
               goals: { ...base.goals, ...(remote.goals || {}) },
               routineCompletions: remote.routineCompletions || {},
               claimedActivity: remote.claimedActivity || {},
@@ -475,12 +485,14 @@ class RpgStore {
     );
   }
 
-  appendChatMessage(role, text, suggestedQuest = null) {
+  appendChatMessage(role, text, actions = null) {
     if (!Array.isArray(this.state.chatHistory)) this.state.chatHistory = [];
     this.state.chatHistory.push({
       role,
       text,
-      suggestedQuest,
+      suggestedQuest: actions?.suggestedQuest || null,
+      suggestedMeal: actions?.suggestedMeal || null,
+      suggestedMemory: actions?.suggestedMemory || null,
       timestamp: Date.now()
     });
     if (this.state.chatHistory.length > 30) {
@@ -491,6 +503,36 @@ class RpgStore {
 
   clearChatHistory() {
     this.state.chatHistory = [];
+    this.commit();
+  }
+
+  updateAiProfile(patch) {
+    this.state.aiProfile = {
+      ...(this.state.aiProfile || {}),
+      ...patch
+    };
+    this.commit();
+  }
+
+  addAiMemory(text) {
+    const cleaned = (text || '').trim();
+    if (!cleaned) return false;
+    if (!this.state.aiProfile) this.state.aiProfile = createInitialState().aiProfile;
+    if (!Array.isArray(this.state.aiProfile.memories)) this.state.aiProfile.memories = [];
+    if (!this.state.aiProfile.memories.includes(cleaned)) {
+      this.state.aiProfile.memories.unshift(cleaned);
+      if (this.state.aiProfile.memories.length > 20) {
+        this.state.aiProfile.memories = this.state.aiProfile.memories.slice(0, 20);
+      }
+      this.commit();
+      return true;
+    }
+    return false;
+  }
+
+  removeAiMemory(index) {
+    if (!Array.isArray(this.state.aiProfile?.memories)) return;
+    this.state.aiProfile.memories.splice(index, 1);
     this.commit();
   }
 

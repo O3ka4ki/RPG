@@ -132,6 +132,29 @@ export const DEFAULT_NODES = [
   { id: 'algo_step5', title: '完全自律FIREシステム', category: 'economy', icon: '👑', stage: 'MASTER', desc: 'Lvl.1: CF黒字化\nLvl.2: 資産400万＆月利10万\nLvl.3: 資産434万円・完全自律完成', level: 0, maxLevel: 3, parentId: 'algo_step4', x: 900, y: 2325 }
 ];
 
+export const AI_PERSONAS = {
+  partner: {
+    label: '🤝 頼れる相棒トレーナー（標準）',
+    instruction: 'フレンドリーで頼もしい専属トレーナーとして、肯定的に寄り添いつつ具体的で実践的な提案をしてください。'
+  },
+  kansai: {
+    label: '🔥 関西弁の兄貴コーチ',
+    instruction: '明るく面倒見のいい関西弁の兄貴分トレーナーとして、ノリよく楽しく背中を押しながら的確なアドバイスをしてください。'
+  },
+  science: {
+    label: '🧪 スポーツ科学コーチ（論理派）',
+    instruction: 'スポーツ科学・栄養学・運動生理学に精通した論理的なコーチとして、数値根拠と合理的な優先順位を明確に示してください。'
+  },
+  spartan: {
+    label: '⚔️ ストイック鬼教官',
+    instruction: '愛のある厳しい鬼教官として、甘えを許さずビシッと気合を入れつつ、怪我を避けるための的確な指示を出してください。'
+  },
+  rpg_guide: {
+    label: '🧙 RPGギルドのナビゲーター',
+    instruction: 'ファンタジーRPGの冒険者ギルドの専属ナビゲーターとして、ユーザーを「冒険者」と呼び、現実の運動や食事をステータス強化やクエスト攻略として楽しく盛り上げてください。'
+  }
+};
+
 export function createInitialState() {
   return {
     version: 2,
@@ -142,6 +165,14 @@ export function createInitialState() {
       nextXp: 150,
       gold: 50,
       streak: { current: 0, max: 0, lastDate: '' }
+    },
+    aiProfile: {
+      heightCm: '',
+      weightKg: '',
+      bodyGoal: 'パフォーマンス向上・引き締め',
+      persona: 'partner',
+      customPrompt: '',
+      memories: []
     },
     goals: { ...DEFAULT_GOALS },
     nodes: JSON.parse(JSON.stringify(DEFAULT_NODES)),

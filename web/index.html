@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/style.css?v=3">
+  <link rel="stylesheet" href="css/style.css?v=5">
 </head>
 <body>
 
@@ -611,25 +611,59 @@
     </div>
   </div>
 
-  <!-- 8. AI API Key Settings Sheet -->
+  <!-- 8. AI Customize & Settings Sheet -->
   <div class="sheet-backdrop" id="sheet-ai-settings">
     <div class="apple-sheet">
       <div class="sheet-handle"></div>
       <div class="sheet-header">
         <div>
-          <span class="sheet-kicker">GEMINI API</span>
-          <h3 class="sheet-title">AIコーチ設定</h3>
+          <span class="sheet-kicker">AI PERSONALIZATION</span>
+          <h3 class="sheet-title">AIコーチ設定 ＆ カスタマイズ</h3>
         </div>
         <button class="sheet-close" data-close-sheet>✕</button>
       </div>
-      <p class="sheet-desc">
-        Google AI Studio で無料取得できる Gemini API キーを設定すると、カメラ食事解析と専属AIコーチが使えます。
-        ※キーはこの端末内のみに保存され、クラウドやGitHubには送信されません。
-      </p>
-      <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="btn-apple-secondary" style="display:block; text-align:center; text-decoration:none; margin-bottom:14px;">
-        🔑 Google AI Studio でAPIキーを取得する ↗
-      </a>
+
       <form id="form-ai-settings" class="apple-form">
+        <div class="settings-section-title">1. AIのキャラ ＆ カスタム指示（クラウド同期）</div>
+        <label class="form-field">
+          <span>AIコーチの人格・口調</span>
+          <select id="input-ai-persona">
+            <option value="partner">🤝 頼れる相棒トレーナー（標準）</option>
+            <option value="kansai">🔥 関西弁の兄貴コーチ</option>
+            <option value="science">🧪 スポーツ科学コーチ（論理派）</option>
+            <option value="spartan">⚔️ ストイック鬼教官</option>
+            <option value="rpg_guide">🧙 RPGギルドのナビゲーター</option>
+          </select>
+        </label>
+        <label class="form-field">
+          <span>カスタム指示（自由記述）</span>
+          <textarea id="input-ai-custom-prompt" rows="2" placeholder="例: 返答は簡潔に3行以内。手首に負担が少ない自重メニュー優先で！"></textarea>
+        </label>
+
+        <div class="settings-section-title">2. あなたの体格・目標（クラウド同期）</div>
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>身長 (cm)</span>
+            <input type="number" id="input-body-height" placeholder="例: 172" step="0.1">
+          </label>
+          <label class="form-field">
+            <span>体重 (kg)</span>
+            <input type="number" id="input-body-weight" placeholder="例: 65" step="0.1">
+          </label>
+        </div>
+        <label class="form-field">
+          <span>現在のメイン目標</span>
+          <input type="text" id="input-body-goal" placeholder="例: フルマラソン完走＋プランシェ習得・引き締め">
+        </label>
+
+        <div class="settings-section-title">3. 長期メモリ（AIが毎回覚えていること）</div>
+        <div class="memory-add-row">
+          <input type="text" id="input-new-memory" placeholder="例: 右肩が少し張りやすい / 夜はバイトで遅い">
+          <button type="button" class="apple-pill-btn" id="btn-add-memory">＋ 追加</button>
+        </div>
+        <div class="memory-list" id="ai-memory-list"></div>
+
+        <div class="settings-section-title">4. Gemini API 接続（この端末内のみ保存）</div>
         <label class="form-field">
           <span>Gemini API Key</span>
           <input type="password" id="input-gemini-key" placeholder="AIza...">
@@ -641,7 +675,11 @@
             <option value="gemini-3.5-flash">gemini-3.5-flash（バランス・高精度）</option>
           </select>
         </label>
-        <button type="submit" class="btn-apple-primary">保存する</button>
+        <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="text-btn" style="text-align:right;">
+          🔑 Google AI Studio でキー取得 ↗
+        </a>
+
+        <button type="submit" class="btn-apple-primary">すべての設定を保存する</button>
       </form>
     </div>
   </div>
@@ -693,7 +731,7 @@
     </form>
   </div>
 
-  <script type="module" src="js/app.js?v=4"></script>
+  <script type="module" src="js/app.js?v=5"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -704,7 +742,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=4').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=5').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>

@@ -463,7 +463,23 @@ function renderAiChat(state) {
           </div>
         `
         : '';
-      return `<div class="chat-bubble ${m.role === 'user' ? 'user' : 'model'}">${escapeHtml(m.text)}${questHtml}</div>`;
+      const mealHtml = m.suggestedMeal
+        ? `
+          <div class="quest-suggest-box">
+            <span class="quest-suggest-label" style="color:#92E82A;">🍽️ ${escapeHtml(m.suggestedMeal.name)} (${m.suggestedMeal.calories}kcal / P${m.suggestedMeal.protein})</span>
+            <button class="apple-pill-btn" data-accept-ai-meal="${idx}">＋ 記録</button>
+          </div>
+        `
+        : '';
+      const memHtml = m.suggestedMemory
+        ? `
+          <div class="quest-suggest-box">
+            <span class="quest-suggest-label" style="color:#00D7FF;">🧠 記憶候補: ${escapeHtml(m.suggestedMemory)}</span>
+            <button class="apple-pill-btn" data-accept-ai-memory="${idx}">＋ 記憶</button>
+          </div>
+        `
+        : '';
+      return `<div class="chat-bubble ${m.role === 'user' ? 'user' : 'model'}">${escapeHtml(m.text)}${questHtml}${mealHtml}${memHtml}</div>`;
     })
     .join('');
 
@@ -471,6 +487,26 @@ function renderAiChat(state) {
     scroll.innerHTML += '<div class="chat-bubble model">考え中... ✨</div>';
   }
   scroll.scrollTop = scroll.scrollHeight;
+}
+
+function renderAiMemoryList(state = store.state) {
+  const el = document.getElementById('ai-memory-list');
+  if (!el) return;
+  const memories = state.aiProfile?.memories || [];
+  if (!memories.length) {
+    el.innerHTML = '<p class="empty-note">まだ登録なし（会話中に出てきた体質・怪我・好みもワンタップで記憶できます）</p>';
+    return;
+  }
+  el.innerHTML = memories
+    .map(
+      (mem, idx) => `
+        <div class="memory-item">
+          <span>🧠 ${escapeHtml(mem)}</span>
+          <button type="button" class="memory-del" data-remove-memory="${idx}">✕</button>
+        </div>
+      `
+    )
+    .join('');
 }
 
 function renderAll(state = store.state, syncStatus = store.syncStatus) {
@@ -645,6 +681,38 @@ function setupEvents() {
         haptic(20);
         showToast(`🎯 クエスト「${item.title}」を追加しました！`);
       }
+      return;
+    }
+
+    const acceptMealBtn = e.target.closest('[data-accept-ai-meal]');
+    if (acceptMealBtn) {
+      const idx = Number(acceptMealBtn.dataset.acceptAiMeal);
+      const meal = store.state.chatHistory?.[idx]?.suggestedMeal;
+      if (meal) {
+        store.addMeal(meal);
+        haptic(20);
+        showToast(`🍽️ ${meal.name} (${meal.calories}kcal) を記録しました！ +15 XP`);
+      }
+      return;
+    }
+
+    const acceptMemBtn = e.target.closest('[data-accept-ai-memory]');
+    if (acceptMemBtn) {
+      const idx = Number(acceptMemBtn.dataset.acceptAiMemory);
+      const mem = store.state.chatHistory?.[idx]?.suggestedMemory;
+      if (mem) {
+        const added = store.addAiMemory(mem);
+        haptic(15);
+        showToast(added ? `🧠 長期メモリに記憶しました！` : 'すでに記憶済みです');
+      }
+      return;
+    }
+
+    const removeMemBtn = e.target.closest('[data-remove-memory]');
+    if (removeMemBtn) {
+      store.removeAiMemory(Number(removeMemBtn.dataset.removeMemory));
+      renderAiMemoryList(store.state);
+      showToast('メモリを削除しました');
     }
   });
 
@@ -903,8 +971,15 @@ function setupEvents() {
   };
 
   const openAiSettingsSheet = () => {
+    const p = store.state.aiProfile || {};
+    document.getElementById('input-ai-persona').value = p.persona || 'partner';
+    document.getElementById('input-ai-custom-prompt').value = p.customPrompt || '';
+    document.getElementById('input-body-height').value = p.heightCm || '';
+    document.getElementById('input-body-weight').value = p.weightKg || '';
+    document.getElementById('input-body-goal').value = p.bodyGoal || '';
     document.getElementById('input-gemini-key').value = getGeminiApiKey();
     document.getElementById('input-gemini-model').value = getGeminiModel();
+    renderAiMemoryList(store.state);
     openSheet('sheet-ai-settings');
   };
 
@@ -915,13 +990,29 @@ function setupEvents() {
   document.getElementById('btn-ai-banner-setup').addEventListener('click', openAiSettingsSheet);
   document.getElementById('btn-open-ai-settings').addEventListener('click', openAiSettingsSheet);
 
+  document.getElementById('btn-add-memory').addEventListener('click', () => {
+    const input = document.getElementById('input-new-memory');
+    if (store.addAiMemory(input.value)) {
+      input.value = '';
+      renderAiMemoryList(store.state);
+      showToast('🧠 メモリを追加しました');
+    }
+  });
+
   document.getElementById('form-ai-settings').addEventListener('submit', (e) => {
     e.preventDefault();
+    store.updateAiProfile({
+      persona: document.getElementById('input-ai-persona').value,
+      customPrompt: document.getElementById('input-ai-custom-prompt').value.trim(),
+      heightCm: document.getElementById('input-body-height').value.trim(),
+      weightKg: document.getElementById('input-body-weight').value.trim(),
+      bodyGoal: document.getElementById('input-body-goal').value.trim()
+    });
     setGeminiApiKey(document.getElementById('input-gemini-key').value);
     setGeminiModel(document.getElementById('input-gemini-model').value);
     closeAllSheets();
     renderAiChat(store.state);
-    showToast('✨ Gemini API 設定を保存しました');
+    showToast('✨ AIコーチ設定を保存しました');
   });
 
   document.getElementById('btn-ai-clear').addEventListener('click', () => {
@@ -971,7 +1062,11 @@ function setupEvents() {
     try {
       const res = await sendCoachChat(trimmed, fileToSend, store.state, activityMap);
       aiBusy = false;
-      store.appendChatMessage('model', res.text, res.suggestedQuest);
+      store.appendChatMessage('model', res.text, {
+        suggestedQuest: res.suggestedQuest,
+        suggestedMeal: res.suggestedMeal,
+        suggestedMemory: res.suggestedMemory
+      });
       haptic(15);
     } catch (err) {
       aiBusy = false;
