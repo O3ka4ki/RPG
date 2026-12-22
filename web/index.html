@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>RPG Status - Daily Activity Sync</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#090d16">
+  <link rel="stylesheet" href="css/style.css?v=1">
+</head>
+<body>
+  <header class="top-bar">
+    <div class="brand">
+      <span class="brand-icon">⚡</span>
+      <div>
+        <h1 class="brand-title">RPG Status</h1>
+        <p class="brand-sub">Health Connect 活動量テスト版</p>
+      </div>
+    </div>
+    <div class="status-pill" id="sync-status-pill" data-state="idle">
+      <span class="status-dot"></span>
+      <span id="sync-status-text">接続待機中</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Firebase 未設定バナー -->
+    <section class="alert-card" id="config-warning" style="display: none;">
+      <h2>⚙️ Firebase が未設定です</h2>
+      <p>
+        <code>web/js/firebase-config.js</code> に新しい Firebase プロジェクトの設定を貼り付けると、
+        Android のヘルスコネクトから送られた歩数・運動データがリアルタイム反映されます。
+      </p>
+      <p class="alert-sub">現在はデモデータで画面を表示しています。</p>
+    </section>
+
+    <!-- 今日のメイン歩数カード -->
+    <section class="hero-card">
+      <div class="hero-header">
+        <div>
+          <span class="date-label" id="today-date-label">----/--/--</span>
+          <h2 class="hero-label">今日の歩数</h2>
+        </div>
+        <button class="btn-ghost" id="btn-refresh" title="最新データを再取得">🔄 更新</button>
+      </div>
+
+      <div class="steps-display">
+        <span class="steps-number" id="today-steps">0</span>
+        <span class="steps-unit">歩</span>
+      </div>
+
+      <div class="goal-bar-wrap">
+        <div class="goal-bar-track">
+          <div class="goal-bar-fill" id="steps-goal-fill" style="width: 0%;"></div>
+        </div>
+        <div class="goal-meta">
+          <span id="steps-goal-pct">0%</span>
+          <span>目標 8,000 歩</span>
+        </div>
+      </div>
+
+      <div class="hero-footer">
+        <span id="last-sync-text">最終同期: まだデータがありません</span>
+        <span class="source-badge" id="source-badge">--</span>
+      </div>
+    </section>
+
+    <!-- サブ指標グリッド -->
+    <section class="metrics-grid">
+      <div class="metric-card">
+        <span class="metric-icon">📍</span>
+        <span class="metric-label">移動距離</span>
+        <strong class="metric-value"><span id="today-distance">0.00</span> <small>km</small></strong>
+      </div>
+      <div class="metric-card">
+        <span class="metric-icon">🔥</span>
+        <span class="metric-label">アクティブ消費</span>
+        <strong class="metric-value"><span id="today-active-kcal">0</span> <small>kcal</small></strong>
+      </div>
+      <div class="metric-card">
+        <span class="metric-icon">⚡</span>
+        <span class="metric-label">総消費カロリー</span>
+        <strong class="metric-value"><span id="today-total-kcal">0</span> <small>kcal</small></strong>
+      </div>
+      <div class="metric-card">
+        <span class="metric-icon">🏃</span>
+        <span class="metric-label">運動時間</span>
+        <strong class="metric-value"><span id="today-exercise-min">0</span> <small>分</small></strong>
+      </div>
+    </section>
+
+    <!-- 今日の運動セッション -->
+    <section class="panel-card">
+      <div class="panel-header">
+        <h3>🏋️ 今日の運動セッション</h3>
+        <span class="panel-count" id="session-count">0件</span>
+      </div>
+      <div class="session-list" id="session-list">
+        <p class="empty-text">記録されたワークアウトはまだありません（歩数や移動は上で計測中）</p>
+      </div>
+    </section>
+
+    <!-- 過去7日間の歩数グラフ -->
+    <section class="panel-card">
+      <div class="panel-header">
+        <h3>📊 過去7日間の歩数</h3>
+        <span class="panel-count" id="week-avg-text">平均 -- 歩</span>
+      </div>
+      <div class="week-chart" id="week-chart"></div>
+    </section>
+
+    <!-- 疎通テスト用ツール -->
+    <section class="panel-card debug-card">
+      <div class="panel-header">
+        <h3>🧪 疎通テスト</h3>
+      </div>
+      <p class="debug-desc">
+        Android アプリの同期を試す前に、Firestore への読み書きが正常に動くかブラウザからテストできます。
+      </p>
+      <div class="debug-actions">
+        <button class="btn-primary" id="btn-write-test">テストデータをFirestoreへ送信</button>
+      </div>
+      <div class="debug-log" id="debug-log"></div>
+    </section>
+  </main>
+
+  <script type="module" src="js/app.js?v=1"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js?v=1').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

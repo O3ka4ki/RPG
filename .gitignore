@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+# Android build artifacts
+android_bridge/.gradle/
+android_bridge/local.properties
+android_bridge/build/
+android_bridge/app/build/
+android_bridge/.idea/
+*.iml
+*.jks
+*.keystore
