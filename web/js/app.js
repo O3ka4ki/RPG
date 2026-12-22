@@ -6,6 +6,14 @@ import { store, formatLocalDate } from './store.js';
 import { activityService, getLastNDates } from './activity.js';
 import { DestinyBoardController } from './board.js';
 import { renderRadarSvg } from './radar.js';
+import {
+  getGeminiApiKey,
+  setGeminiApiKey,
+  getGeminiModel,
+  setGeminiModel,
+  analyzeMealPhoto,
+  sendCoachChat
+} from './ai.js';
 
 const WEEKDAY_SHORT = ['日', '月', '火', '水', '木', '金', '土'];
 const TAB_TITLES = {
@@ -24,6 +32,8 @@ let selectedNode = null;
 let boardController = null;
 let boardInitialized = false;
 let toastTimer = null;
+let aiAttachedFile = null;
+let aiBusy = false;
 
 function haptic(ms = 14) {
   if (navigator.vibrate) {
@@ -378,14 +388,101 @@ function renderShopTab(state) {
     .join('');
 }
 
+function renderNutritionSection(state) {
+  const todayStr = formatLocalDate();
+  const totals = store.getMealTotals(todayStr);
+  const meals = store.getMealsForDate(todayStr);
+  const burn = Math.round(Number(activityMap[todayStr]?.totalCaloriesKcal || 0));
+
+  document.getElementById('val-intake-kcal').textContent = totals.calories.toLocaleString('ja-JP');
+  document.getElementById('val-burn-kcal').textContent = burn.toLocaleString('ja-JP');
+
+  const balEl = document.getElementById('val-balance-kcal');
+  if (burn > 0 || totals.calories > 0) {
+    const diff = totals.calories - burn;
+    balEl.textContent = `${diff >= 0 ? '+' : ''}${diff.toLocaleString('ja-JP')} kcal`;
+    balEl.style.color = diff <= 0 ? '#92E82A' : '#FF9F0A';
+  } else {
+    balEl.textContent = '--';
+    balEl.style.color = '';
+  }
+
+  document.getElementById('val-p').textContent = totals.protein;
+  document.getElementById('val-f').textContent = totals.fat;
+  document.getElementById('val-c').textContent = totals.carbs;
+
+  const listEl = document.getElementById('meal-list');
+  if (!meals.length) {
+    listEl.innerHTML = '<p class="empty-note">まだ今日の食事記録はありません。「ご飯を撮って記録」で写真から自動計算できます。</p>';
+  } else {
+    listEl.innerHTML = meals
+      .map(
+        (m) => `
+          <div class="row-tile">
+            <div class="row-tile-left">
+              <span class="row-tile-icon">🍽️</span>
+              <div>
+                <div class="row-tile-title">${escapeHtml(m.name)}</div>
+                <div class="row-tile-sub tabular">${escapeHtml(m.time)} ・ ${m.calories}kcal (P${m.protein} F${m.fat} C${m.carbs})</div>
+              </div>
+            </div>
+            <button class="meal-del-btn" data-delete-meal="${m.id}">削除</button>
+          </div>
+        `
+      )
+      .join('');
+  }
+}
+
+function renderAiChat(state) {
+  const hasKey = Boolean(getGeminiApiKey());
+  const banner = document.getElementById('ai-key-banner');
+  if (banner) banner.style.display = hasKey ? 'none' : 'flex';
+
+  const scroll = document.getElementById('ai-chat-scroll');
+  if (!scroll) return;
+  const history = state.chatHistory || [];
+  if (!history.length) {
+    scroll.innerHTML = `
+      <div class="chat-bubble model">
+        こんにちは！専属AIコーチです✨
+今日の歩数・消費カロリー・運動履歴・食事・RPGの進捗をすべて把握しています。
+上のクイックボタンか、下の入力欄から何でも相談してください！
+      </div>
+    `;
+    return;
+  }
+
+  scroll.innerHTML = history
+    .map((m, idx) => {
+      const questHtml = m.suggestedQuest
+        ? `
+          <div class="quest-suggest-box">
+            <span class="quest-suggest-label">🎯 ${escapeHtml(m.suggestedQuest.title)} (${m.suggestedQuest.difficulty})</span>
+            <button class="apple-pill-btn" data-accept-ai-quest="${idx}">＋ 追加</button>
+          </div>
+        `
+        : '';
+      return `<div class="chat-bubble ${m.role === 'user' ? 'user' : 'model'}">${escapeHtml(m.text)}${questHtml}</div>`;
+    })
+    .join('');
+
+  if (aiBusy) {
+    scroll.innerHTML += '<div class="chat-bubble model">考え中... ✨</div>';
+  }
+  scroll.scrollTop = scroll.scrollHeight;
+}
+
 function renderAll(state = store.state, syncStatus = store.syncStatus) {
   renderHeader(state, syncStatus);
   renderPlayerCard(state);
   renderActivitySection(state);
+  renderNutritionSection(state);
   renderTodayRoutine(state);
   renderStatsTab(state);
   renderQuestsTab(state);
   renderShopTab(state);
+  renderAiChat(state);
   if (boardController) {
     boardController.render(state.nodes);
   }
@@ -528,6 +625,25 @@ function setupEvents() {
       if (bought) {
         haptic(30);
         showToast(`🎁 「${bought.name}」を交換しました！`);
+      }
+      return;
+    }
+
+    const delMealBtn = e.target.closest('[data-delete-meal]');
+    if (delMealBtn) {
+      store.deleteMeal(formatLocalDate(), delMealBtn.dataset.deleteMeal);
+      showToast('食事記録を削除しました');
+      return;
+    }
+
+    const acceptQuestBtn = e.target.closest('[data-accept-ai-quest]');
+    if (acceptQuestBtn) {
+      const idx = Number(acceptQuestBtn.dataset.acceptAiQuest);
+      const item = store.state.chatHistory?.[idx]?.suggestedQuest;
+      if (item) {
+        store.addQuest(item.title, item.difficulty);
+        haptic(20);
+        showToast(`🎯 クエスト「${item.title}」を追加しました！`);
       }
     }
   });
@@ -694,6 +810,189 @@ function setupEvents() {
       store.resetAll();
       showToast('RPGデータを初期化しました');
     }
+  });
+
+  // ========================================================================
+  // MEAL CAMERA & NUTRITION SHEET
+  // ========================================================================
+  const openMealSheet = () => {
+    document.getElementById('form-meal').reset();
+    document.getElementById('meal-preview-wrap').style.display = 'none';
+    document.getElementById('meal-ai-comment-box').style.display = 'none';
+    document.getElementById('input-meal-comment').value = '';
+    openSheet('sheet-meal');
+  };
+  document.getElementById('btn-open-meal-sheet').addEventListener('click', openMealSheet);
+  document.getElementById('btn-add-meal-inline').addEventListener('click', openMealSheet);
+
+  const handleMealPhotoPick = async (file) => {
+    if (!file) return;
+    const previewWrap = document.getElementById('meal-preview-wrap');
+    const previewImg = document.getElementById('meal-preview-img');
+    const statusEl = document.getElementById('meal-ai-status');
+    const commentBox = document.getElementById('meal-ai-comment-box');
+
+    previewImg.src = URL.createObjectURL(file);
+    previewWrap.style.display = 'block';
+    statusEl.textContent = '✨ Gemini AI が栄養素を解析中...';
+    commentBox.style.display = 'none';
+
+    if (!getGeminiApiKey()) {
+      statusEl.textContent = '⚠️ 先にGemini APIキーを設定してください';
+      openAiSettingsSheet();
+      return;
+    }
+
+    try {
+      const res = await analyzeMealPhoto(file, '', store.state, activityMap);
+      document.getElementById('input-meal-name').value = res.name;
+      document.getElementById('input-meal-kcal').value = res.calories;
+      document.getElementById('input-meal-p').value = res.protein;
+      document.getElementById('input-meal-f').value = res.fat;
+      document.getElementById('input-meal-c').value = res.carbs;
+      document.getElementById('input-meal-comment').value = res.comment;
+      statusEl.textContent = `✅ 解析完了: ${res.calories} kcal`;
+      if (res.comment) {
+        commentBox.textContent = `✨ AIコーチ: ${res.comment}`;
+        commentBox.style.display = 'block';
+      }
+      haptic(20);
+    } catch (err) {
+      statusEl.textContent = `❌ ${err.message}`;
+      showToast(err.message);
+    }
+  };
+
+  document.getElementById('input-meal-camera').addEventListener('change', (e) => {
+    handleMealPhotoPick(e.target.files?.[0]);
+    e.target.value = '';
+  });
+  document.getElementById('input-meal-gallery').addEventListener('change', (e) => {
+    handleMealPhotoPick(e.target.files?.[0]);
+    e.target.value = '';
+  });
+
+  document.getElementById('form-meal').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const added = store.addMeal({
+      name: document.getElementById('input-meal-name').value,
+      calories: document.getElementById('input-meal-kcal').value,
+      protein: document.getElementById('input-meal-p').value,
+      fat: document.getElementById('input-meal-f').value,
+      carbs: document.getElementById('input-meal-c').value,
+      comment: document.getElementById('input-meal-comment').value
+    });
+    closeAllSheets();
+    haptic(25);
+    showToast(`🍽️ ${added.name} (${added.calories}kcal) を記録！ +15 XP`);
+  });
+
+  // ========================================================================
+  // AI COACH MODAL & SETTINGS
+  // ========================================================================
+  const aiModal = document.getElementById('ai-coach-modal');
+  const openAiCoach = () => {
+    haptic(12);
+    aiModal.classList.add('active');
+    aiModal.setAttribute('aria-hidden', 'false');
+    renderAiChat(store.state);
+  };
+  const closeAiCoach = () => {
+    aiModal.classList.remove('active');
+    aiModal.setAttribute('aria-hidden', 'true');
+  };
+
+  const openAiSettingsSheet = () => {
+    document.getElementById('input-gemini-key').value = getGeminiApiKey();
+    document.getElementById('input-gemini-model').value = getGeminiModel();
+    openSheet('sheet-ai-settings');
+  };
+
+  document.getElementById('btn-open-ai-header').addEventListener('click', openAiCoach);
+  document.getElementById('btn-open-ai-summary').addEventListener('click', openAiCoach);
+  document.getElementById('btn-ai-close').addEventListener('click', closeAiCoach);
+  document.getElementById('btn-ai-key-gear').addEventListener('click', openAiSettingsSheet);
+  document.getElementById('btn-ai-banner-setup').addEventListener('click', openAiSettingsSheet);
+  document.getElementById('btn-open-ai-settings').addEventListener('click', openAiSettingsSheet);
+
+  document.getElementById('form-ai-settings').addEventListener('submit', (e) => {
+    e.preventDefault();
+    setGeminiApiKey(document.getElementById('input-gemini-key').value);
+    setGeminiModel(document.getElementById('input-gemini-model').value);
+    closeAllSheets();
+    renderAiChat(store.state);
+    showToast('✨ Gemini API 設定を保存しました');
+  });
+
+  document.getElementById('btn-ai-clear').addEventListener('click', () => {
+    if (confirm('AIコーチとの会話履歴をクリアしますか？')) {
+      store.clearChatHistory();
+      showToast('会話履歴をクリアしました');
+    }
+  });
+
+  const clearAiAttachment = () => {
+    aiAttachedFile = null;
+    document.getElementById('ai-attach-preview').style.display = 'none';
+    document.getElementById('input-ai-photo').value = '';
+  };
+
+  document.getElementById('input-ai-photo').addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    aiAttachedFile = file;
+    document.getElementById('ai-attach-img').src = URL.createObjectURL(file);
+    document.getElementById('ai-attach-name').textContent = file.name || '写真を添付中';
+    document.getElementById('ai-attach-preview').style.display = 'flex';
+  });
+  document.getElementById('btn-ai-attach-clear').addEventListener('click', clearAiAttachment);
+
+  const submitAiPrompt = async (text) => {
+    if (aiBusy) return;
+    const trimmed = (text || '').trim();
+    if (!trimmed && !aiAttachedFile) return;
+
+    if (!getGeminiApiKey()) {
+      openAiSettingsSheet();
+      showToast('先に Gemini API キーを設定してください');
+      return;
+    }
+
+    const fileToSend = aiAttachedFile;
+    const displayUserMsg = fileToSend ? `📷 [写真添付]\n${trimmed || 'この写真を見てアドバイスして'}` : trimmed;
+    clearAiAttachment();
+    document.getElementById('input-ai-text').value = '';
+
+    store.appendChatMessage('user', displayUserMsg);
+    aiBusy = true;
+    document.getElementById('btn-ai-send').disabled = true;
+    renderAiChat(store.state);
+
+    try {
+      const res = await sendCoachChat(trimmed, fileToSend, store.state, activityMap);
+      aiBusy = false;
+      store.appendChatMessage('model', res.text, res.suggestedQuest);
+      haptic(15);
+    } catch (err) {
+      aiBusy = false;
+      store.appendChatMessage('model', `⚠️ ${err.message}`);
+    } finally {
+      aiBusy = false;
+      document.getElementById('btn-ai-send').disabled = false;
+      renderAiChat(store.state);
+    }
+  };
+
+  document.getElementById('form-ai-chat').addEventListener('submit', (e) => {
+    e.preventDefault();
+    submitAiPrompt(document.getElementById('input-ai-text').value);
+  });
+
+  document.getElementById('ai-quick-prompts').addEventListener('click', (e) => {
+    const chip = e.target.closest('.prompt-chip');
+    if (!chip) return;
+    haptic(10);
+    submitAiPrompt(chip.dataset.prompt);
   });
 }
 

@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/style.css?v=2">
+  <link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
 
@@ -22,6 +22,7 @@
       <h1 class="header-title" id="header-title">サマリー</h1>
     </div>
     <div class="header-right">
+      <button class="ai-header-btn" id="btn-open-ai-header" title="専属AIコーチを開く">✨ AI</button>
       <button class="sync-chip" id="btn-sync-chip" title="クラウド同期ステータス">
         <span class="sync-dot" id="sync-dot"></span>
         <span id="sync-label">同期中</span>
@@ -123,6 +124,54 @@
         <div class="card-footnote">
           <span id="activity-last-sync">Health Connect 同期待機中</span>
           <span id="condition-pill" class="condition-pill">コンディション判定中</span>
+        </div>
+      </section>
+
+      <!-- AI & Meal Quick Action Row -->
+      <section class="quick-ai-row">
+        <button class="quick-action-btn quick-meal-btn" id="btn-open-meal-sheet">
+          <span class="quick-action-icon">📸</span>
+          <div>
+            <div class="quick-action-title">ご飯を撮って記録</div>
+            <div class="quick-action-sub">AIがkcal・PFCを自動推定</div>
+          </div>
+        </button>
+        <button class="quick-action-btn quick-coach-btn" id="btn-open-ai-summary">
+          <span class="quick-action-icon">✨</span>
+          <div>
+            <div class="quick-action-title">AIコーチに相談</div>
+            <div class="quick-action-sub">歩数・運動を踏まえて提案</div>
+          </div>
+        </button>
+      </section>
+
+      <!-- Today's Nutrition & Calorie Balance Card -->
+      <section class="apple-card nutrition-card">
+        <div class="card-header-row">
+          <h2 class="card-title">食事 ＆ カロリー収支</h2>
+          <button class="text-btn" id="btn-add-meal-inline">＋ 記録</button>
+        </div>
+        <div class="calorie-balance-grid">
+          <div class="mini-metric">
+            <span class="mini-metric-label">摂取カロリー</span>
+            <strong class="mini-metric-val color-gold tabular"><span id="val-intake-kcal">0</span> <small>kcal</small></strong>
+          </div>
+          <div class="mini-metric">
+            <span class="mini-metric-label">総消費カロリー</span>
+            <strong class="mini-metric-val color-move tabular"><span id="val-burn-kcal">0</span> <small>kcal</small></strong>
+          </div>
+          <div class="mini-metric">
+            <span class="mini-metric-label">収支バランス</span>
+            <strong class="mini-metric-val tabular" id="val-balance-kcal">--</strong>
+          </div>
+        </div>
+        <div class="pfc-row">
+          <div class="pfc-chip"><span class="pfc-dot dot-p"></span>P <strong class="tabular" id="val-p">0</strong>g</div>
+          <div class="pfc-chip"><span class="pfc-dot dot-f"></span>F <strong class="tabular" id="val-f">0</strong>g</div>
+          <div class="pfc-chip"><span class="pfc-dot dot-c"></span>C <strong class="tabular" id="val-c">0</strong>g</div>
+        </div>
+        <div class="meal-list" id="meal-list">
+          <p class="empty-note">まだ今日の食事記録はありません。「ご飯を撮って記録」で写真から自動計算できます。</p>
         </div>
       </section>
 
@@ -276,6 +325,10 @@
           <h2 class="card-title">クラウド同期 ＆ データ管理</h2>
         </div>
         <div class="settings-list">
+          <button class="settings-row" id="btn-open-ai-settings">
+            <span>✨ Gemini AIキー設定</span>
+            <span class="chevron">›</span>
+          </button>
           <button class="settings-row" id="btn-force-sync">
             <span>☁️ Firestore と今すぐ同期</span>
             <span class="chevron">›</span>
@@ -498,7 +551,149 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=2"></script>
+  <!-- 7. Meal Camera & Nutrition Sheet -->
+  <div class="sheet-backdrop" id="sheet-meal">
+    <div class="apple-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div>
+          <span class="sheet-kicker">📸 AI NUTRITION SCAN</span>
+          <h3 class="sheet-title">食事を記録</h3>
+        </div>
+        <button class="sheet-close" data-close-sheet>✕</button>
+      </div>
+
+      <div class="meal-photo-actions">
+        <label class="btn-photo-pick">
+          📷 カメラで撮る
+          <input type="file" id="input-meal-camera" accept="image/*" capture="environment" hidden>
+        </label>
+        <label class="btn-photo-pick btn-photo-secondary">
+          🖼️ アルバムから選ぶ
+          <input type="file" id="input-meal-gallery" accept="image/*" hidden>
+        </label>
+      </div>
+
+      <div id="meal-preview-wrap" class="meal-preview-wrap" style="display: none;">
+        <img id="meal-preview-img" alt="食事プレビュー">
+        <div id="meal-ai-status" class="meal-ai-status">AI解析中...</div>
+      </div>
+
+      <form id="form-meal" class="apple-form">
+        <label class="form-field">
+          <span>料理名</span>
+          <input type="text" id="input-meal-name" required placeholder="写真を撮ると自動入力されます（手入力もOK）">
+        </label>
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>カロリー (kcal)</span>
+            <input type="number" id="input-meal-kcal" min="0" value="0" required>
+          </label>
+          <label class="form-field">
+            <span>タンパク質 P (g)</span>
+            <input type="number" id="input-meal-p" min="0" value="0" required>
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>脂質 F (g)</span>
+            <input type="number" id="input-meal-f" min="0" value="0" required>
+          </label>
+          <label class="form-field">
+            <span>炭水化物 C (g)</span>
+            <input type="number" id="input-meal-c" min="0" value="0" required>
+          </label>
+        </div>
+        <input type="hidden" id="input-meal-comment">
+        <div id="meal-ai-comment-box" class="ai-comment-box" style="display: none;"></div>
+        <button type="submit" class="btn-apple-primary">✨ 食事を記録する (+15 XP / +10 G)</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 8. AI API Key Settings Sheet -->
+  <div class="sheet-backdrop" id="sheet-ai-settings">
+    <div class="apple-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div>
+          <span class="sheet-kicker">GEMINI API</span>
+          <h3 class="sheet-title">AIコーチ設定</h3>
+        </div>
+        <button class="sheet-close" data-close-sheet>✕</button>
+      </div>
+      <p class="sheet-desc">
+        Google AI Studio で無料取得できる Gemini API キーを設定すると、カメラ食事解析と専属AIコーチが使えます。
+        ※キーはこの端末内のみに保存され、クラウドやGitHubには送信されません。
+      </p>
+      <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="btn-apple-secondary" style="display:block; text-align:center; text-decoration:none; margin-bottom:14px;">
+        🔑 Google AI Studio でAPIキーを取得する ↗
+      </a>
+      <form id="form-ai-settings" class="apple-form">
+        <label class="form-field">
+          <span>Gemini API Key</span>
+          <input type="password" id="input-gemini-key" placeholder="AIza...">
+        </label>
+        <label class="form-field">
+          <span>使用モデル</span>
+          <select id="input-gemini-model">
+            <option value="gemini-2.5-flash">gemini-2.5-flash（高速・おすすめ）</option>
+            <option value="gemini-2.5-pro">gemini-2.5-pro（高精度・じっくり相談）</option>
+          </select>
+        </label>
+        <button type="submit" class="btn-apple-primary">保存する</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 9. Fullscreen AI Coach Modal -->
+  <div class="ai-modal" id="ai-coach-modal" aria-hidden="true">
+    <header class="ai-modal-header">
+      <div class="ai-modal-title-group">
+        <span class="ai-sparkle">✨</span>
+        <div>
+          <h2>専属AIコーチ</h2>
+          <p>今日の歩数・運動・食事・RPG進捗を自動参照中</p>
+        </div>
+      </div>
+      <div class="ai-modal-actions">
+        <button class="icon-circle-btn" id="btn-ai-key-gear" title="APIキー設定">⚙️</button>
+        <button class="icon-circle-btn" id="btn-ai-clear" title="履歴クリア">🗑️</button>
+        <button class="icon-circle-btn" id="btn-ai-close" title="閉じる">✕</button>
+      </div>
+    </header>
+
+    <div class="ai-key-banner" id="ai-key-banner" style="display: none;">
+      <div>🔑 まずは Gemini API キーを設定してください（無料枠で動きます）</div>
+      <button class="apple-pill-btn" id="btn-ai-banner-setup">キーを設定</button>
+    </div>
+
+    <div class="ai-quick-prompts" id="ai-quick-prompts">
+      <button class="prompt-chip" data-prompt="今日の歩数・消費カロリー・運動を見て、今日の調子と評価を教えて！">📊 今日の動きを評価して</button>
+      <button class="prompt-chip" data-prompt="直近7日間の疲れや動きを踏まえて、今日のトレーニングメニューを調整・提案して！">🏋️ 今日のメニュー相談</button>
+      <button class="prompt-chip" data-prompt="今日の摂取カロリー・PFCと消費カロリーの収支を見て、あと何を食べるとベストか教えて！">🍽️ あと何を食べるべき？</button>
+      <button class="prompt-chip" data-prompt="今週の歩数や運動ペースを見て、週末のランニングや休息の組み方を相談したい！">🏃 今週のラン計画相談</button>
+    </div>
+
+    <div class="ai-chat-scroll" id="ai-chat-scroll"></div>
+
+    <div class="ai-attach-preview" id="ai-attach-preview" style="display: none;">
+      <img id="ai-attach-img" alt="添付画像">
+      <span id="ai-attach-name">画像を添付中</span>
+      <button class="sheet-close" id="btn-ai-attach-clear">✕</button>
+    </div>
+
+    <form class="ai-input-bar" id="form-ai-chat">
+      <label class="ai-cam-btn" title="写真を添付">
+        📷
+        <input type="file" id="input-ai-photo" accept="image/*" hidden>
+      </label>
+      <input type="text" id="input-ai-text" placeholder="運動や食事、今日の予定を相談..." autocomplete="off">
+      <button type="submit" class="ai-send-btn" id="btn-ai-send">↑</button>
+    </form>
+  </div>
+
+  <script type="module" src="js/app.js?v=3"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -509,7 +704,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=2').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=3').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>

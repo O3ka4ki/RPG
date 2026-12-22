@@ -152,6 +152,8 @@ export function createInitialState() {
     ],
     routineCompletions: {},
     claimedActivity: {}, // { "YYYY-MM-DD": { xp: number, gold: number, ringsBonus: boolean } }
+    meals: {},           // { "YYYY-MM-DD": [ { id, time, name, calories, protein, fat, carbs, comment } ] }
+    chatHistory: [],     // [ { role: "user"|"model", text, timestamp } ]
     rewards: [
       { id: 'r_1', name: 'お気に入りのカフェで贅沢ドリンク', icon: '☕', cost: 100, usedCount: 0 },
       { id: 'r_2', name: '長距離ラン後の銭湯・水風呂・サウナ', icon: '♨️', cost: 200, usedCount: 0 },

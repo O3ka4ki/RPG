@@ -45,7 +45,9 @@ class RpgStore {
             player: { ...base.player, ...parsed.player, streak: { ...base.player.streak, ...(parsed.player.streak || {}) } },
             goals: { ...base.goals, ...(parsed.goals || {}) },
             routineCompletions: parsed.routineCompletions || {},
-            claimedActivity: parsed.claimedActivity || {}
+            claimedActivity: parsed.claimedActivity || {},
+            meals: parsed.meals || {},
+            chatHistory: Array.isArray(parsed.chatHistory) ? parsed.chatHistory : []
           };
         }
       }
@@ -103,7 +105,9 @@ class RpgStore {
               player: { ...base.player, ...remote.player, streak: { ...base.player.streak, ...(remote.player.streak || {}) } },
               goals: { ...base.goals, ...(remote.goals || {}) },
               routineCompletions: remote.routineCompletions || {},
-              claimedActivity: remote.claimedActivity || {}
+              claimedActivity: remote.claimedActivity || {},
+              meals: remote.meals || {},
+              chatHistory: Array.isArray(remote.chatHistory) ? remote.chatHistory : []
             };
             localStorage.setItem(LOCAL_KEY, JSON.stringify(this.state));
           }
@@ -424,6 +428,69 @@ class RpgStore {
 
   updatePlayerName(name) {
     this.state.player.name = (name || 'Adventurer').trim();
+    this.commit();
+  }
+
+  addMeal(meal, dateKey = formatLocalDate()) {
+    if (!this.state.meals) this.state.meals = {};
+    if (!Array.isArray(this.state.meals[dateKey])) this.state.meals[dateKey] = [];
+    const now = new Date();
+    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const entry = {
+      id: `m_${Date.now()}`,
+      time: meal.time || timeStr,
+      name: (meal.name || '食事').trim(),
+      calories: Math.max(0, Math.round(Number(meal.calories || 0))),
+      protein: Math.max(0, Math.round(Number(meal.protein || 0))),
+      fat: Math.max(0, Math.round(Number(meal.fat || 0))),
+      carbs: Math.max(0, Math.round(Number(meal.carbs || 0))),
+      comment: meal.comment || ''
+    };
+    this.state.meals[dateKey].unshift(entry);
+    this.gainXPAndGold(15, 10);
+    this.commit();
+    return entry;
+  }
+
+  deleteMeal(dateKey, mealId) {
+    if (!this.state.meals?.[dateKey]) return;
+    this.state.meals[dateKey] = this.state.meals[dateKey].filter((m) => m.id !== mealId);
+    this.commit();
+  }
+
+  getMealsForDate(dateKey = formatLocalDate()) {
+    return this.state.meals?.[dateKey] || [];
+  }
+
+  getMealTotals(dateKey = formatLocalDate()) {
+    const list = this.getMealsForDate(dateKey);
+    return list.reduce(
+      (acc, m) => ({
+        calories: acc.calories + Number(m.calories || 0),
+        protein: acc.protein + Number(m.protein || 0),
+        fat: acc.fat + Number(m.fat || 0),
+        carbs: acc.carbs + Number(m.carbs || 0)
+      }),
+      { calories: 0, protein: 0, fat: 0, carbs: 0 }
+    );
+  }
+
+  appendChatMessage(role, text, suggestedQuest = null) {
+    if (!Array.isArray(this.state.chatHistory)) this.state.chatHistory = [];
+    this.state.chatHistory.push({
+      role,
+      text,
+      suggestedQuest,
+      timestamp: Date.now()
+    });
+    if (this.state.chatHistory.length > 30) {
+      this.state.chatHistory = this.state.chatHistory.slice(-30);
+    }
+    this.commit();
+  }
+
+  clearChatHistory() {
+    this.state.chatHistory = [];
     this.commit();
   }
 
