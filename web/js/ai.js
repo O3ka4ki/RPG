@@ -272,14 +272,10 @@ ${questLines}
    ※dayは 0=日,1=月,2=火,3=水,4=木,5=金,6=土。カレンダー日時は必ず +09:00 付きのISO8601形式にすること。`;
 }
 
-async function callGemini(body) {
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) {
-    throw new Error('Gemini API キーが未設定です。⚙️からキーを保存してください。');
-  }
-  const model = getGeminiModel();
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
 
+async function callGeminiOnce(model, apiKey, body) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -292,7 +288,9 @@ async function callGemini(body) {
       const errJson = await res.json();
       detail = errJson.error?.message || detail;
     } catch {}
-    throw new Error(`Gemini API エラー: ${detail}`);
+    const err = new Error(`Gemini API エラー: ${detail}`);
+    err.status = res.status;
+    throw err;
   }
 
   const data = await res.json();
@@ -301,6 +299,34 @@ async function callGemini(body) {
     throw new Error('AIからの応答が空でした。もう一度お試しください。');
   }
   return text;
+}
+
+async function callGemini(body) {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) {
+    throw new Error('Gemini API キーが未設定です。設定からキーを保存してください。');
+  }
+  const primary = getGeminiModel();
+  const candidates = [primary, ...FALLBACK_MODELS.filter((m) => m !== primary)];
+
+  let lastErr = null;
+  for (let i = 0; i < candidates.length; i++) {
+    const model = candidates[i];
+    // 各モデル最大2回（503/429の一時的混雑時は1.2秒待ってリトライ）
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await callGeminiOnce(model, apiKey, body);
+      } catch (err) {
+        lastErr = err;
+        const retryable = err.status === 503 || err.status === 429 || String(err.message || '').includes('high demand');
+        if (!retryable) throw err;
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 1200));
+        }
+      }
+    }
+  }
+  throw lastErr || new Error('Gemini API が混雑しています。数秒後にもう一度お試しください。');
 }
 
 /**
