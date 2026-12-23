@@ -437,20 +437,84 @@ function renderNutritionSection(state) {
   }
 }
 
+const GEMINI_SPARKLE_SVG = `
+  <svg class="gem-model-avatar" viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="#8AB4F8" d="M12 2C12.4 7.2 16.8 11.6 22 12C16.8 12.4 12.4 16.8 12 22C11.6 16.8 7.2 12.4 2 12C7.2 11.6 11.6 7.2 12 2Z"/>
+  </svg>
+`;
+
+const EDIT_PENCIL_SVG = `
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+  </svg>
+`;
+
+function formatGeminiMarkdown(raw) {
+  const escaped = escapeHtml(raw || '');
+  const lines = escaped.split('\n');
+  let html = '';
+  let inList = false;
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const bulletMatch = trimmed.match(/^[-*・]\s+(.*)$/);
+    if (bulletMatch) {
+      if (!inList) {
+        html += '<ul>';
+        inList = true;
+      }
+      html += `<li>${applyInlineMd(bulletMatch[1])}</li>`;
+    } else {
+      if (inList) {
+        html += '</ul>';
+        inList = false;
+      }
+      if (trimmed.length > 0) {
+        html += `<p>${applyInlineMd(trimmed)}</p>`;
+      }
+    }
+  }
+  if (inList) html += '</ul>';
+  return html || '<p></p>';
+}
+
+function applyInlineMd(text) {
+  return text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+}
+
+function formatModelShortLabel(modelId) {
+  if (!modelId) return '3.5 Flash';
+  if (modelId.includes('flash-lite')) return '3.5 Flash Lite';
+  if (modelId.includes('3.5-flash')) return '3.5 Flash';
+  return modelId.replace(/^gemini-/, '');
+}
+
 function renderAiChat(state) {
   const hasKey = Boolean(getGeminiApiKey());
   const banner = document.getElementById('ai-key-banner');
   if (banner) banner.style.display = hasKey ? 'none' : 'flex';
 
+  const modelLabel = document.getElementById('gemini-model-label');
+  if (modelLabel) modelLabel.textContent = formatModelShortLabel(getGeminiModel());
+
   const scroll = document.getElementById('ai-chat-scroll');
   if (!scroll) return;
   const history = state.chatHistory || [];
-  if (!history.length) {
+
+  if (!history.length && !aiBusy) {
+    const playerName = escapeHtml(state.player?.name || 'Adventurer');
     scroll.innerHTML = `
-      <div class="chat-bubble model">
-        こんにちは！専属AIコーチです✨
-今日の歩数・消費カロリー・運動履歴・食事・RPGの進捗をすべて把握しています。
-上のクイックボタンか、下の入力欄から何でも相談してください！
+      <div class="gemini-welcome">
+        <div>
+          <div class="gemini-greeting">こんにちは、${playerName}さん</div>
+          <div class="gemini-greeting-sub">今日の動きや食事、トレーニングについて何でも相談できます</div>
+        </div>
+        <div class="gemini-suggestions">
+          <button type="button" class="gemini-suggest-card" data-prompt="今日の歩数・消費カロリー・運動を見て、今日の調子と評価を教えて">今日の歩数と活動量を評価する</button>
+          <button type="button" class="gemini-suggest-card" data-prompt="直近7日間の疲れや動きを踏まえて、今日のトレーニングメニューを調整して">今日のトレーニングメニューを相談する</button>
+          <button type="button" class="gemini-suggest-card" data-prompt="今日の摂取カロリー・PFCと消費カロリーの収支を見て、あと何を食べるとベストか教えて">残りの食事とPFCバランスを相談する</button>
+          <button type="button" class="gemini-suggest-card" data-prompt="今週の歩数や運動ペースを見て、週末のランニングや休息の組み方を提案して">今週のランニングと休息を計画する</button>
+        </div>
       </div>
     `;
     return;
@@ -460,69 +524,93 @@ function renderAiChat(state) {
     .map((m, idx) => {
       if (m.role === 'user') {
         if (editingChatIndex === idx) {
-          const cleanOriginal = String(m.text || '').replace(/^📷 \[写真\d+枚添付\]\n?/, '');
+          const cleanOriginal = String(m.text || '').replace(/^\[写真\d+枚添付\]\n?/, '').replace(/^📷 \[写真\d+枚添付\]\n?/, '');
           return `
-            <div class="chat-user-wrap" style="width: 88%;">
-              <div class="chat-edit-box">
+            <div class="gem-user-row">
+              <div class="gem-edit-card">
                 <textarea id="textarea-edit-chat" rows="3">${escapeHtml(cleanOriginal)}</textarea>
-                <div class="chat-edit-actions">
-                  <button type="button" class="btn-apple-secondary" style="padding:7px 12px; font-size:0.78rem;" data-cancel-edit-chat>キャンセル</button>
-                  <button type="button" class="apple-pill-btn" data-submit-edit-chat="${idx}">再送信</button>
+                <div class="gem-edit-actions">
+                  <button type="button" class="gem-chip-btn" style="color:#c4c7c5;" data-cancel-edit-chat>キャンセル</button>
+                  <button type="button" class="gem-chip-btn" style="background:#a8c7fa; color:#062e6f;" data-submit-edit-chat="${idx}">更新して送信</button>
                 </div>
               </div>
             </div>
           `;
         }
         return `
-          <div class="chat-user-wrap">
-            <div class="chat-bubble user">${escapeHtml(m.text)}</div>
-            <button type="button" class="chat-edit-btn" data-edit-chat="${idx}">✏️ 編集</button>
+          <div class="gem-user-row">
+            <div class="gem-user-bubble">${escapeHtml(m.text)}</div>
+            <button type="button" class="gem-user-edit-btn" data-edit-chat="${idx}">${EDIT_PENCIL_SVG} 編集</button>
           </div>
         `;
       }
 
-      const questHtml = m.suggestedQuest
-        ? `
-          <div class="quest-suggest-box">
-            <span class="quest-suggest-label">🎯 ${escapeHtml(m.suggestedQuest.title)} (${m.suggestedQuest.difficulty})</span>
-            <button class="apple-pill-btn" data-accept-ai-quest="${idx}">＋ 追加</button>
+      const chips = [];
+      (m.recordedMeals || []).forEach((rm) => {
+        chips.push(`
+          <div class="gem-action-chip">
+            <div class="gem-action-left">
+              <span class="gem-action-dot gem-dot-meal"></span>
+              <span>食事を記録しました: ${escapeHtml(rm.name)} (${rm.calories} kcal / P${rm.protein} F${rm.fat} C${rm.carbs})</span>
+            </div>
+            <button type="button" class="gem-chip-btn danger" data-undo-ai-meal="${rm.id}" data-meal-date="${rm.date}">取消</button>
           </div>
-        `
-        : '';
-      const mealsHtml = (m.recordedMeals || [])
-        .map(
-          (rm) => `
-            <div class="quest-suggest-box">
-              <span class="quest-suggest-label" style="color:#92E82A;">✅ 自動記録済み: ${escapeHtml(rm.name)} (${rm.calories}kcal / P${rm.protein} F${rm.fat} C${rm.carbs})</span>
-              <button class="meal-del-btn" data-undo-ai-meal="${rm.id}" data-meal-date="${rm.date}">取消</button>
+        `);
+      });
+      (m.executedLogs || []).forEach((logText) => {
+        chips.push(`
+          <div class="gem-action-chip">
+            <div class="gem-action-left">
+              <span class="gem-action-dot gem-dot-exec"></span>
+              <span>${escapeHtml(logText)}</span>
             </div>
-          `
-        )
-        .join('');
-      const memsHtml = (m.recordedMemories || [])
-        .map(
-          (mem) => `
-            <div class="quest-suggest-box">
-              <span class="quest-suggest-label" style="color:#00D7FF;">🧠 自動記憶済み: ${escapeHtml(mem)}</span>
+          </div>
+        `);
+      });
+      (m.recordedMemories || []).forEach((mem) => {
+        chips.push(`
+          <div class="gem-action-chip">
+            <div class="gem-action-left">
+              <span class="gem-action-dot gem-dot-mem"></span>
+              <span>メモリに保存しました: ${escapeHtml(mem)}</span>
             </div>
-          `
-        )
-        .join('');
-      const execHtml = (m.executedLogs || [])
-        .map(
-          (logText) => `
-            <div class="quest-suggest-box">
-              <span class="quest-suggest-label" style="color:#FFD60A;">⚡ ${escapeHtml(logText)}</span>
+          </div>
+        `);
+      });
+      if (m.suggestedQuest) {
+        chips.push(`
+          <div class="gem-action-chip">
+            <div class="gem-action-left">
+              <span class="gem-action-dot gem-dot-quest"></span>
+              <span>クエスト提案: ${escapeHtml(m.suggestedQuest.title)} (${m.suggestedQuest.difficulty})</span>
             </div>
-          `
-        )
-        .join('');
-      return `<div class="chat-bubble model">${escapeHtml(m.text)}${mealsHtml}${execHtml}${memsHtml}${questHtml}</div>`;
+            <button type="button" class="gem-chip-btn" data-accept-ai-quest="${idx}">追加</button>
+          </div>
+        `);
+      }
+
+      const actionsHtml = chips.length ? `<div class="gem-actions-stack">${chips.join('')}</div>` : '';
+      return `
+        <div class="gem-model-row">
+          ${GEMINI_SPARKLE_SVG}
+          <div class="gem-model-body">
+            ${formatGeminiMarkdown(m.text)}
+            ${actionsHtml}
+          </div>
+        </div>
+      `;
     })
     .join('');
 
   if (aiBusy) {
-    scroll.innerHTML += '<div class="chat-bubble model">考え中... ✨</div>';
+    scroll.innerHTML += `
+      <div class="gem-model-row">
+        <svg class="gem-model-avatar thinking" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#8AB4F8" d="M12 2C12.4 7.2 16.8 11.6 22 12C16.8 12.4 12.4 16.8 12 22C11.6 16.8 7.2 12.4 2 12C7.2 11.6 11.6 7.2 12 2Z"/>
+        </svg>
+        <div class="gem-model-body" style="color:#9aa0a6;">回答を作成しています...</div>
+      </div>
+    `;
   }
   if (editingChatIndex === null) {
     scroll.scrollTop = scroll.scrollHeight;
@@ -1147,7 +1235,7 @@ function setupEvents() {
     const filesToSend = [...aiAttachedFiles];
     const priorHistory = [...(store.state.chatHistory || [])];
     const displayUserMsg = filesToSend.length
-      ? `📷 [写真${filesToSend.length}枚添付]\n${trimmed || 'この写真を見て食事なら記録＆アドバイスして'}`
+      ? `[写真${filesToSend.length}枚添付]\n${trimmed || 'この写真を見て食事なら記録＆アドバイスして'}`
       : trimmed;
     clearAiAttachment();
     document.getElementById('input-ai-text').value = '';
@@ -1219,8 +1307,8 @@ function setupEvents() {
     submitAiPrompt(document.getElementById('input-ai-text').value);
   });
 
-  document.getElementById('ai-quick-prompts').addEventListener('click', (e) => {
-    const chip = e.target.closest('.prompt-chip');
+  document.getElementById('ai-chat-scroll').addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-prompt]');
     if (!chip) return;
     haptic(10);
     submitAiPrompt(chip.dataset.prompt);

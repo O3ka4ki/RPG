@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/style.css?v=9">
+  <link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
 
@@ -684,57 +684,72 @@
     </div>
   </div>
 
-  <!-- 9. Fullscreen AI Coach Modal -->
-  <div class="ai-modal" id="ai-coach-modal" aria-hidden="true">
-    <header class="ai-modal-header">
-      <div class="ai-modal-title-group">
-        <span class="ai-sparkle">✨</span>
-        <div>
-          <h2>専属AIコーチ</h2>
-          <p>今日の歩数・運動・食事・RPG進捗を自動参照中</p>
-        </div>
-      </div>
-      <div class="ai-modal-actions">
-        <button class="icon-circle-btn" id="btn-ai-key-gear" title="APIキー設定">⚙️</button>
-        <button class="icon-circle-btn" id="btn-ai-clear" title="履歴クリア">🗑️</button>
-        <button class="icon-circle-btn" id="btn-ai-close" title="閉じる">✕</button>
+  <!-- 9. Fullscreen AI Coach Modal (Google Gemini Dark Mode UI) -->
+  <div class="ai-modal gemini-ui" id="ai-coach-modal" aria-hidden="true">
+    <header class="gemini-header">
+      <button class="gemini-model-trigger" id="btn-ai-key-gear" title="モデル・AI設定">
+        <svg class="gemini-sparkle-svg" viewBox="0 0 24 24" aria-hidden="true">
+          <defs>
+            <linearGradient id="gemGradHeader" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#4285F4"/>
+              <stop offset="50%" stop-color="#9B72CB"/>
+              <stop offset="100%" stop-color="#D96570"/>
+            </linearGradient>
+          </defs>
+          <path fill="url(#gemGradHeader)" d="M12 2C12.4 7.2 16.8 11.6 22 12C16.8 12.4 12.4 16.8 12 22C11.6 16.8 7.2 12.4 2 12C7.2 11.6 11.6 7.2 12 2Z"/>
+        </svg>
+        <span class="gemini-brand-name">Gemini</span>
+        <span class="gemini-model-pill" id="gemini-model-label">3.5 Flash</span>
+        <svg class="gemini-caret-svg" viewBox="0 0 24 24"><path fill="currentColor" d="M7 10l5 5 5-5z"/></svg>
+      </button>
+
+      <div class="gemini-header-actions">
+        <button class="gemini-icon-btn" id="btn-ai-clear" title="新しいチャット">
+          <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        </button>
+        <button class="gemini-icon-btn" id="btn-ai-close" title="閉じる">
+          <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
       </div>
     </header>
 
-    <div class="ai-key-banner" id="ai-key-banner" style="display: none;">
-      <div>🔑 まずは Gemini API キーを設定してください（無料枠で動きます）</div>
-      <button class="apple-pill-btn" id="btn-ai-banner-setup">キーを設定</button>
+    <div class="gemini-key-banner" id="ai-key-banner" style="display: none;">
+      <span>Gemini API キーを設定すると会話と食事解析が使えます</span>
+      <button class="gemini-banner-btn" id="btn-ai-banner-setup">設定</button>
     </div>
 
-    <div class="ai-quick-prompts" id="ai-quick-prompts">
-      <button class="prompt-chip" data-prompt="今日の歩数・消費カロリー・運動を見て、今日の調子と評価を教えて！">📊 今日の動きを評価して</button>
-      <button class="prompt-chip" data-prompt="直近7日間の疲れや動きを踏まえて、今日のトレーニングメニューを調整・提案して！">🏋️ 今日のメニュー相談</button>
-      <button class="prompt-chip" data-prompt="今日の摂取カロリー・PFCと消費カロリーの収支を見て、あと何を食べるとベストか教えて！">🍽️ あと何を食べるべき？</button>
-      <button class="prompt-chip" data-prompt="今週の歩数や運動ペースを見て、週末のランニングや休息の組み方を相談したい！">🏃 今週のラン計画相談</button>
+    <div class="gemini-chat-scroll" id="ai-chat-scroll"></div>
+
+    <div class="gemini-composer-dock">
+      <div class="gemini-attach-preview" id="ai-attach-preview" style="display: none;">
+        <div class="ai-attach-thumbs" id="ai-attach-thumbs"></div>
+        <button type="button" class="gemini-icon-btn small" id="btn-ai-attach-clear" title="すべて解除">
+          <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form class="gemini-composer" id="form-ai-chat">
+        <input type="text" id="input-ai-text" placeholder="Gemini に相談する" autocomplete="off">
+        <div class="gemini-composer-toolbar">
+          <div class="gemini-composer-left">
+            <label class="gemini-icon-btn" title="カメラで撮る">
+              <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+              <input type="file" id="input-ai-camera" accept="image/*" capture="environment" hidden>
+            </label>
+            <label class="gemini-icon-btn" title="写真を選択（複数可）">
+              <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M21 15l-5-5L5 21"/></svg>
+              <input type="file" id="input-ai-photo" accept="image/*" multiple hidden>
+            </label>
+          </div>
+          <button type="submit" class="gemini-send-btn" id="btn-ai-send" title="送信">
+            <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
+        </div>
+      </form>
     </div>
-
-    <div class="ai-chat-scroll" id="ai-chat-scroll"></div>
-
-    <div class="ai-attach-preview" id="ai-attach-preview" style="display: none;">
-      <div class="ai-attach-thumbs" id="ai-attach-thumbs"></div>
-      <button type="button" class="sheet-close" id="btn-ai-attach-clear" title="すべて解除">✕</button>
-    </div>
-
-    <form class="ai-input-bar" id="form-ai-chat">
-      <label class="ai-cam-btn" title="カメラで撮って送る">
-        📷
-        <input type="file" id="input-ai-camera" accept="image/*" capture="environment" hidden>
-      </label>
-      <label class="ai-cam-btn" title="写真を選ぶ（複数OK）">
-        🖼️
-        <input type="file" id="input-ai-photo" accept="image/*" multiple hidden>
-      </label>
-      <input type="text" id="input-ai-text" placeholder="食事や運動、設定変更を相談..." autocomplete="off">
-      <button type="submit" class="ai-send-btn" id="btn-ai-send">↑</button>
-    </form>
   </div>
 
-  <script type="module" src="js/app.js?v=9"></script>
+  <script type="module" src="js/app.js?v=10"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -745,7 +760,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=9').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=10').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>
