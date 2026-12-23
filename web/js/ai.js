@@ -95,6 +95,16 @@ export function buildUserContext(state, activityMap, calendarEvents = []) {
     }),
     { cal: 0, p: 0, f: 0, c: 0 }
   );
+  const manualList = state.manualWorkouts?.[todayStr] || [];
+  const manualActiveKcal = manualList.reduce((s, w) => s + Number(w.activeCalories || 0), 0);
+  const manualExMin = manualList.reduce((s, w) => s + (w.countAsExercise ? Number(w.minutes || 0) : 0), 0);
+  const effectiveActiveKcal = Math.round(Number(todayAct.activeCaloriesKcal || 0)) + manualActiveKcal;
+  const effectiveTotalKcal = Math.round(Number(todayAct.totalCaloriesKcal || 0)) + manualActiveKcal;
+  const effectiveExMin = Math.round(Number(todayAct.exerciseMinutes || 0)) + manualExMin;
+  const manualWorkoutLines = manualList.length
+    ? manualList.map((w) => `  - [id:${w.id}] ${w.title} (${w.minutes}分 / ${w.mets} METs / +${w.activeCalories}kcal)`).join('\n')
+    : '  - なし';
+
   const mealLines = meals.length
     ? meals.map((m) => `  - [id:${m.id}] ${m.time} ${m.name}: ${m.calories}kcal (P${m.protein}g F${m.fat}g C${m.carbs}g)`).join('\n')
     : '  - まだ記録なし';
@@ -196,16 +206,18 @@ ${personaObj.instruction}
 - 体格・目標: ${bodyLine}
 - 覚えておくべき長期メモリ（怪我・好み・生活リズムなど）:
 ${memoryLines}
-- 今日の動き (Health Connect):
+- 今日の動き (Health Connect ＋ 手動補正合算済み):
   歩数: ${Math.round(todayAct.steps || 0)}歩 (目標 ${state.goals.steps}歩)
   移動距離: ${(Number(todayAct.distanceMeters || 0) / 1000).toFixed(2)}km
-  アクティブ消費: ${Math.round(todayAct.activeCaloriesKcal || 0)}kcal (目標 ${state.goals.activeCalories}kcal)
-  総消費カロリー: ${Math.round(todayAct.totalCaloriesKcal || 0)}kcal
-  運動時間: ${Math.round(todayAct.exerciseMinutes || 0)}分 (目標 ${state.goals.exerciseMinutes}分)
+  アクティブ消費: ${effectiveActiveKcal}kcal (目標 ${state.goals.activeCalories}kcal / うち手動補正 ${manualActiveKcal}kcal)
+  総消費カロリー: ${effectiveTotalKcal}kcal
+  運動時間: ${effectiveExMin}分 (目標 ${state.goals.exerciseMinutes}分)
+- 今日の手動活動補正（バイト・筋トレ等）:
+${manualWorkoutLines}
 - 過去7日間の推移:
 ${weekLines.join('\n')}
 - 今日の食事合計: ${mealTotal.cal}kcal (P:${mealTotal.p}g / F:${mealTotal.f}g / C:${mealTotal.c}g)
-  カロリー収支(摂取 - 総消費): ${mealTotal.cal - Math.round(todayAct.totalCaloriesKcal || 0)}kcal
+  カロリー収支(摂取 - 総消費): ${mealTotal.cal - effectiveTotalKcal}kcal
 - 今日の食事明細:
 ${mealLines}
 - 昨夜の睡眠時間: ${sleepSummary}
@@ -252,6 +264,9 @@ ${questLines}
    [ACTION: {"type":"add_node","title":"新目標名","category":"calisthenics|running|lifestyle|english|economy","maxLevel":3,"parentTitle":"親ノード名の一部","desc":"達成条件"}]
    [ACTION: {"type":"update_profile","name":"名前","heightCm":"172","weightKg":"65","bodyGoal":"目標","persona":"partner|kansai|science|spartan|gentle","customPrompt":"指示"}]
    [ACTION: {"type":"log_weight","kg":65.2}]
+   [ACTION: {"type":"add_manual_workout","title":"はま寿司バイト","minutes":300,"mets":2.3,"countAsExercise":false}]
+   [ACTION: {"type":"delete_manual_workout","id":"mw_123456"}]
+   ※はま寿司のバイトは必ず mets: 2.3, countAsExercise: false で記録すること（アプリ側が最新体重から (METs-1.0)×体重×時間×1.05 で自動計算して今日の消費カロリーに加算する）。筋トレやラン等スマホ未携帯の運動は適切なMETsと countAsExercise: true で記録する。すでに「今日の手動活動補正」に記録済みのものは再出力厳禁。
    [ACTION: {"type":"add_calendar_event","summary":"予定タイトル","start":"2026-12-24T08:00:00+09:00","end":"2026-12-24T08:45:00+09:00","description":"メモ"}]
    [ACTION: {"type":"delete_calendar_event","title":"削除する予定タイトルの一部"}]
    ※dayは 0=日,1=月,2=火,3=水,4=木,5=金,6=土。カレンダー日時は必ず +09:00 付きのISO8601形式にすること。`;

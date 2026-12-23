@@ -204,11 +204,13 @@ function renderActivitySection(state) {
   };
 
   const goals = state.goals;
-  const activeKcal = Math.round(Number(today.activeCaloriesKcal || 0));
-  const exMin = Math.round(Number(today.exerciseMinutes || 0));
+  const manualTotals = store.getManualWorkoutTotals(todayStr);
+  const manualList = store.getManualWorkoutsForDate(todayStr);
+  const activeKcal = Math.round(Number(today.activeCaloriesKcal || 0)) + manualTotals.activeCalories;
+  const exMin = Math.round(Number(today.exerciseMinutes || 0)) + manualTotals.exerciseMinutes;
   const steps = Math.round(Number(today.steps || 0));
   const distKm = (Number(today.distanceMeters || 0) / 1000).toFixed(2);
-  const totalKcal = Math.round(Number(today.totalCaloriesKcal || 0));
+  const totalKcal = Math.round(Number(today.totalCaloriesKcal || 0)) + manualTotals.activeCalories;
 
   // Rings (r=74 -> 464.96, r=55 -> 345.58, r=36 -> 226.19)
   const moveRatio = activeKcal / Math.max(1, goals.activeCalories);
@@ -229,14 +231,31 @@ function renderActivitySection(state) {
   document.getElementById('val-distance').textContent = distKm;
   document.getElementById('val-total-kcal').textContent = totalKcal.toLocaleString('ja-JP');
 
-  // Sessions
+  // Sessions + Manual Workouts
   const sessions = today.sessions || [];
-  document.getElementById('session-count-label').textContent = `${sessions.length}件`;
+  const totalCount = sessions.length + manualList.length;
+  document.getElementById('session-count-label').textContent = `${totalCount}件`;
   const sessionList = document.getElementById('session-list');
-  if (!sessions.length) {
-    sessionList.innerHTML = '<p class="empty-note">ワークアウト記録はありません（日常の歩数・移動は上で計測中）</p>';
+  if (!totalCount) {
+    sessionList.innerHTML = '<p class="empty-note">ワークアウト記録はありません</p>';
   } else {
-    sessionList.innerHTML = sessions
+    const manualHtml = manualList
+      .map((w) => {
+        const hrsStr = w.minutes >= 60 ? `${(w.minutes / 60).toFixed(1).replace(/\.0$/, '')}時間` : `${w.minutes}分`;
+        return `
+          <div class="row-tile">
+            <div class="row-tile-left">
+              <div>
+                <div class="row-tile-title">${escapeHtml(w.title)}</div>
+                <div class="row-tile-sub tabular">${hrsStr} ・ ${w.mets} METs ・ +${w.activeCalories} kcal</div>
+              </div>
+            </div>
+            <button type="button" class="meal-del-btn" data-delete-mw="${escapeHtml(w.id)}">削除</button>
+          </div>
+        `;
+      })
+      .join('');
+    const hcHtml = sessions
       .map((s) => {
         const t = s.startTime
           ? new Date(s.startTime).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })
@@ -254,6 +273,7 @@ function renderActivitySection(state) {
         `;
       })
       .join('');
+    sessionList.innerHTML = manualHtml + hcHtml;
   }
 
   renderWeekBars();
@@ -268,7 +288,12 @@ function renderWeekBars() {
     exerciseMinutes: { unit: '分', color: '#92E82A', fmt: (v) => `${v}` }
   }[trendMetric];
 
-  const vals = dates.map((d) => Math.round(Number(activityMap[d]?.[trendMetric] || 0)));
+  const vals = dates.map((d) => {
+    const base = Math.round(Number(activityMap[d]?.[trendMetric] || 0));
+    if (trendMetric === 'activeCaloriesKcal') return base + store.getManualWorkoutTotals(d).activeCalories;
+    if (trendMetric === 'exerciseMinutes') return base + store.getManualWorkoutTotals(d).exerciseMinutes;
+    return base;
+  });
   const total = vals.reduce((a, b) => a + b, 0);
   const avg = Math.round(total / vals.length);
   const maxVal = Math.max(...vals, 1);
@@ -401,7 +426,7 @@ function renderNutritionSection(state) {
   const todayStr = formatLocalDate();
   const totals = store.getMealTotals(todayStr);
   const meals = store.getMealsForDate(todayStr);
-  const burn = Math.round(Number(activityMap[todayStr]?.totalCaloriesKcal || 0));
+  const burn = Math.round(Number(activityMap[todayStr]?.totalCaloriesKcal || 0)) + store.getManualWorkoutTotals(todayStr).activeCalories;
 
   document.getElementById('val-intake-kcal').textContent = totals.calories.toLocaleString('ja-JP');
   document.getElementById('val-burn-kcal').textContent = burn.toLocaleString('ja-JP');
@@ -1210,6 +1235,13 @@ function setupEvents() {
     if (delWeightBtn) {
       store.deleteWeight(delWeightBtn.dataset.deleteWeight);
       showToast('体重記録を削除しました');
+      return;
+    }
+
+    const delMwBtn = e.target.closest('[data-delete-mw]');
+    if (delMwBtn) {
+      store.deleteManualWorkout(formatLocalDate(), delMwBtn.dataset.deleteMw);
+      showToast('活動補正を削除しました');
     }
   });
 
@@ -1788,6 +1820,39 @@ function setupEvents() {
     }
   };
 
+  // Manual workout / part-time job calorie adjustment sheet
+  document.getElementById('btn-open-manual-workout')?.addEventListener('click', () => {
+    haptic(10);
+    openSheet('sheet-manual-workout');
+  });
+
+  document.getElementById('btn-preset-hama')?.addEventListener('click', () => {
+    document.getElementById('input-mw-title').value = 'はま寿司バイト';
+    document.getElementById('input-mw-mets').value = '2.3';
+    document.getElementById('input-mw-exercise').checked = false;
+  });
+
+  document.getElementById('btn-preset-workout')?.addEventListener('click', () => {
+    document.getElementById('input-mw-title').value = '自重トレーニング';
+    document.getElementById('input-mw-hours').value = '1';
+    document.getElementById('input-mw-mets').value = '5.0';
+    document.getElementById('input-mw-exercise').checked = true;
+  });
+
+  document.getElementById('form-manual-workout')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const hours = Number(document.getElementById('input-mw-hours').value || 1);
+    const saved = store.addManualWorkout({
+      title: document.getElementById('input-mw-title').value,
+      minutes: Math.round(hours * 60),
+      mets: Number(document.getElementById('input-mw-mets').value || 2.3),
+      countAsExercise: document.getElementById('input-mw-exercise').checked
+    });
+    closeAllSheets(false);
+    haptic(20);
+    showToast(`${saved.title} (+${saved.activeCalories} kcal) を加算しました`);
+  });
+
   // Weight card & form
   document.getElementById('weight-card-trigger')?.addEventListener('click', () => {
     haptic(10);
@@ -2097,6 +2162,36 @@ async function executeAiAction(act) {
     case 'log_weight': {
       const saved = store.saveWeight(act.kg, act.date || formatLocalDate());
       return saved ? `体重を記録: ${saved.kg.toFixed(1)} kg (${saved.date})` : null;
+    }
+    case 'add_manual_workout': {
+      const todayKey = formatLocalDate();
+      const mins = Math.max(1, Math.round(Number(act.minutes || (Number(act.hours || 0) * 60) || 60)));
+      const title = String(act.title || 'はま寿司バイト').trim();
+      const existing = store.getManualWorkoutsForDate(todayKey);
+      const isDup = existing.some(
+        (w) => w.title.toLowerCase() === title.toLowerCase() && Math.abs(w.minutes - mins) <= 15
+      );
+      if (isDup) return null;
+      const isHama = title.includes('はま寿司') || title.includes('バイト');
+      const saved = store.addManualWorkout(
+        {
+          title,
+          minutes: mins,
+          mets: act.mets !== undefined ? Number(act.mets) : (isHama ? 2.3 : 3.5),
+          activeCalories: act.activeCalories ?? null,
+          countAsExercise: act.countAsExercise !== undefined ? Boolean(act.countAsExercise) : !isHama
+        },
+        todayKey
+      );
+      return `消費カロリー加算: ${saved.title} (${saved.minutes}分 / +${saved.activeCalories}kcal)`;
+    }
+    case 'delete_manual_workout': {
+      const todayKey = formatLocalDate();
+      const list = store.getManualWorkoutsForDate(todayKey);
+      const target = act.id ? list.find((w) => w.id === act.id) : list[0];
+      if (!target) return null;
+      store.deleteManualWorkout(todayKey, target.id);
+      return `活動補正を削除: ${target.title}`;
     }
     case 'add_calendar_event': {
       if (!act.summary || !act.start || !act.end) return null;

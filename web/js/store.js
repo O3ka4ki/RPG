@@ -59,6 +59,7 @@ class RpgStore {
               logs: parsed.sleep?.logs || {}
             },
             weights: parsed.weights || {},
+            manualWorkouts: parsed.manualWorkouts || {},
             chatHistory: Array.isArray(parsed.chatHistory) ? parsed.chatHistory : []
           };
         }
@@ -131,6 +132,7 @@ class RpgStore {
                 logs: remote.sleep?.logs || {}
               },
               weights: remote.weights || {},
+              manualWorkouts: remote.manualWorkouts || {},
               chatHistory: Array.isArray(remote.chatHistory) ? remote.chatHistory : []
             };
             localStorage.setItem(LOCAL_KEY, JSON.stringify(this.state));
@@ -727,6 +729,63 @@ class RpgStore {
         : null;
 
     return { latest, thisMonth, prevMonth, diffFromPrev, months, entries };
+  }
+
+  // --- MANUAL WORKOUT / ACTIVITY CALORIE ADJUSTMENT ---
+  getEffectiveWeightKg() {
+    const stats = this.getWeightStats();
+    if (stats.latest?.kg) return Number(stats.latest.kg);
+    const profKg = Number(this.state.aiProfile?.weightKg);
+    if (Number.isFinite(profKg) && profKg > 20) return profKg;
+    return 65; // デフォルト基準体重
+  }
+
+  addManualWorkout({ title, minutes, mets = 2.3, activeCalories = null, countAsExercise = false }, dateKey = formatLocalDate()) {
+    if (!this.state.manualWorkouts) this.state.manualWorkouts = {};
+    if (!Array.isArray(this.state.manualWorkouts[dateKey])) this.state.manualWorkouts[dateKey] = [];
+    const mins = Math.max(1, Math.round(Number(minutes || 0)));
+    const metsVal = Math.max(1.1, Number(mets || 2.3));
+    const weightKg = this.getEffectiveWeightKg();
+    const calcKcal =
+      activeCalories !== null && activeCalories !== undefined && Number(activeCalories) > 0
+        ? Math.round(Number(activeCalories))
+        : Math.max(1, Math.round((metsVal - 1.0) * weightKg * (mins / 60) * 1.05));
+
+    const now = new Date();
+    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const entry = {
+      id: `mw_${Date.now()}`,
+      time: timeStr,
+      title: String(title || 'アクティビティ').trim(),
+      minutes: mins,
+      mets: metsVal,
+      activeCalories: calcKcal,
+      countAsExercise: Boolean(countAsExercise)
+    };
+    this.state.manualWorkouts[dateKey].unshift(entry);
+    this.commit();
+    return entry;
+  }
+
+  deleteManualWorkout(dateKey, workoutId) {
+    if (!this.state.manualWorkouts?.[dateKey]) return;
+    this.state.manualWorkouts[dateKey] = this.state.manualWorkouts[dateKey].filter((w) => w.id !== workoutId);
+    this.commit();
+  }
+
+  getManualWorkoutsForDate(dateKey = formatLocalDate()) {
+    return this.state.manualWorkouts?.[dateKey] || [];
+  }
+
+  getManualWorkoutTotals(dateKey = formatLocalDate()) {
+    const list = this.getManualWorkoutsForDate(dateKey);
+    return list.reduce(
+      (acc, w) => ({
+        activeCalories: acc.activeCalories + Number(w.activeCalories || 0),
+        exerciseMinutes: acc.exerciseMinutes + (w.countAsExercise ? Number(w.minutes || 0) : 0)
+      }),
+      { activeCalories: 0, exerciseMinutes: 0 }
+    );
   }
 
   getMealsForDate(dateKey = formatLocalDate()) {

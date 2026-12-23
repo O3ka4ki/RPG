@@ -182,8 +182,11 @@
       <!-- Today's Workout Sessions -->
       <section class="apple-card">
         <div class="card-header-row">
-          <h2 class="card-title">今日のワークアウト</h2>
-          <span class="muted-label" id="session-count-label">0件</span>
+          <h2 class="card-title">今日のワークアウト ＆ 活動補正</h2>
+          <div class="card-header-actions">
+            <button type="button" class="apple-pill-btn" id="btn-open-manual-workout">＋ 活動追加</button>
+            <span class="muted-label" id="session-count-label">0件</span>
+          </div>
         </div>
         <div class="session-list" id="session-list">
           <p class="empty-note">ワークアウト記録はありません</p>
@@ -578,6 +581,46 @@
     </div>
   </div>
 
+  <!-- 6.0. Manual Workout / Part-Time Job Calorie Adjustment Sheet -->
+  <div class="sheet-backdrop" id="sheet-manual-workout">
+    <div class="apple-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div>
+          <span class="sheet-kicker">ACTIVITY ADJUSTMENT</span>
+          <h3 class="sheet-title">活動・バイトの消費を追加</h3>
+        </div>
+        <button class="sheet-close" data-close-sheet>✕</button>
+      </div>
+      <p class="sheet-desc">スマホを持たないバイトやトレーニングの消費カロリーを、体重とMETsから自動計算して今日の消費へ合算します。</p>
+      <div class="sheet-sub-actions" style="margin-bottom: 12px;">
+        <button type="button" class="btn-apple-secondary" id="btn-preset-hama">はま寿司バイト (2.3 METs)</button>
+        <button type="button" class="btn-apple-secondary" id="btn-preset-workout">自重筋トレ (5.0 METs)</button>
+      </div>
+      <form id="form-manual-workout" class="apple-form">
+        <label class="form-field">
+          <span>活動名</span>
+          <input type="text" id="input-mw-title" value="はま寿司バイト" required>
+        </label>
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>時間（時間）</span>
+            <input type="number" id="input-mw-hours" step="0.5" min="0.5" max="16" value="4" required>
+          </label>
+          <label class="form-field">
+            <span>強度 (METs)</span>
+            <input type="number" id="input-mw-mets" step="0.1" min="1.2" max="15" value="2.3" required>
+          </label>
+        </div>
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.82rem; color:var(--text-secondary);">
+          <input type="checkbox" id="input-mw-exercise" style="width:auto;">
+          <span>エクササイズ（運動時間リング）にも加算する</span>
+        </label>
+        <button type="submit" class="btn-apple-primary">消費カロリーを加算する</button>
+      </form>
+    </div>
+  </div>
+
   <!-- 6.1. Weight Monthly Trend & Log Sheet -->
   <div class="sheet-backdrop" id="sheet-weight-detail">
     <div class="apple-sheet">
@@ -881,7 +924,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=23"></script>
+  <script type="module" src="js/app.js?v=24"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -892,7 +935,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=23').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=24').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>
