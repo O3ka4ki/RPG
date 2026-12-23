@@ -14,6 +14,13 @@ import {
   analyzeMealPhoto,
   sendCoachChat
 } from './ai.js';
+import {
+  isBiometricEnabled,
+  registerBiometric,
+  verifyBiometric,
+  disableBiometric
+} from './biometric.js';
+import { calendarService } from './calendar.js';
 
 const WEEKDAY_SHORT = ['日', '月', '火', '水', '木', '金', '土'];
 const TAB_TITLES = {
@@ -749,11 +756,67 @@ function renderAiMemoryList(state = store.state) {
     .join('');
 }
 
+function renderCalendarSection() {
+  const status = calendarService.getStatus();
+  const connectBtn = document.getElementById('btn-gcal-connect');
+  const refreshBtn = document.getElementById('btn-gcal-refresh');
+  const listEl = document.getElementById('gcal-today-list');
+  const statusLabel = document.getElementById('label-gcal-status');
+  const bioLabel = document.getElementById('label-biometric-status');
+
+  if (bioLabel) {
+    bioLabel.textContent = `顔認証 / 指紋認証ロック: ${isBiometricEnabled() ? 'ON' : 'OFF'}`;
+  }
+  if (statusLabel) {
+    statusLabel.textContent = status.connected
+      ? `Googleカレンダー連携: 接続中 (${status.email || 'Google'})`
+      : 'Googleカレンダー連携: 未連携（タップで接続）';
+  }
+  if (connectBtn) {
+    connectBtn.textContent = status.connected ? '再接続' : 'Google連携';
+  }
+  if (refreshBtn) {
+    refreshBtn.style.display = status.connected ? 'inline-flex' : 'none';
+  }
+
+  if (!listEl) return;
+  if (!status.connected && !status.hasCache) {
+    listEl.innerHTML =
+      '<p class="empty-note">Googleカレンダーと連携すると、今日の予定をここに表示し、AIコーチが空き時間に合わせて提案＆予定登録まで行えます。</p>';
+    return;
+  }
+
+  const todayEvents = calendarService.getTodayEvents();
+  if (!todayEvents.length) {
+    listEl.innerHTML = '<p class="empty-note">今日の予定はありません（フリー時間たっぷり！）</p>';
+    return;
+  }
+
+  listEl.innerHTML = todayEvents
+    .map((ev) => {
+      const timeLabel = ev.allDay
+        ? '終日'
+        : `${String(ev.start).slice(11, 16)} 〜 ${String(ev.end).slice(11, 16)}`;
+      return `
+        <div class="row-tile">
+          <div class="row-tile-left">
+            <div>
+              <div class="row-tile-title">${escapeHtml(ev.summary)}</div>
+              <div class="row-tile-sub tabular">${escapeHtml(timeLabel)}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
 function renderAll(state = store.state, syncStatus = store.syncStatus) {
   renderHeader(state, syncStatus);
   renderPlayerCard(state);
   renderActivitySection(state);
   renderNutritionSection(state);
+  renderCalendarSection();
   renderTodayRoutine(state);
   renderStatsTab(state);
   renderQuestsTab(state);
@@ -1489,10 +1552,10 @@ function setupEvents() {
     renderAiChat(store.state);
 
     try {
-      const res = await sendCoachChat(trimmed, filesToSend, store.state, activityMap, priorHistory);
+      const res = await sendCoachChat(trimmed, filesToSend, store.state, activityMap, priorHistory, calendarService.events);
       aiBusy = false;
 
-      // AIが抽出した食事・長期メモリをそのまま自動でアプリへ記録！
+      // AIが抽出した食事・長期メモリ・各種アクションをそのまま自動でアプリへ実行！
       const todayKey = formatLocalDate();
       const recordedMeals = [];
       for (const meal of res.autoMeals || []) {
@@ -1508,7 +1571,7 @@ function setupEvents() {
 
       const executedLogs = [];
       for (const act of res.autoActions || []) {
-        const logMsg = executeAiAction(act);
+        const logMsg = await executeAiAction(act);
         if (logMsg) executedLogs.push(logMsg);
       }
 
@@ -1555,9 +1618,79 @@ function setupEvents() {
     haptic(10);
     submitAiPrompt(chip.dataset.prompt);
   });
+  // ========================================================================
+  // BIOMETRIC LOCK & GOOGLE CALENDAR CONTROLS
+  // ========================================================================
+  const connectGoogleCalendar = async () => {
+    try {
+      showToast('Googleログイン画面を開いています...');
+      await calendarService.connect();
+      renderCalendarSection();
+      haptic(20);
+      showToast('Googleカレンダーと連携しました！');
+    } catch (err) {
+      showToast(`カレンダー連携エラー: ${err.message}`);
+    }
+  };
+
+  document.getElementById('btn-gcal-connect').addEventListener('click', connectGoogleCalendar);
+  document.getElementById('btn-gcal-refresh').addEventListener('click', async () => {
+    try {
+      await calendarService.fetchUpcomingEvents(7);
+      renderCalendarSection();
+      showToast('Googleカレンダーの予定を更新しました');
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+  document.getElementById('btn-gcal-settings-row').addEventListener('click', async () => {
+    if (calendarService.getStatus().connected) {
+      if (confirm('Googleカレンダーの連携を解除しますか？（キャンセルで再接続）')) {
+        await calendarService.disconnect();
+        renderCalendarSection();
+        showToast('Googleカレンダー連携を解除しました');
+      } else {
+        await connectGoogleCalendar();
+      }
+    } else {
+      await connectGoogleCalendar();
+    }
+  });
+
+  document.getElementById('btn-toggle-biometric').addEventListener('click', async () => {
+    if (isBiometricEnabled()) {
+      if (confirm('顔認証 / 指紋認証ロックをOFFにしますか？')) {
+        disableBiometric();
+        renderCalendarSection();
+        showToast('生体認証ロックをOFFにしました');
+      }
+      return;
+    }
+    try {
+      await registerBiometric(store.state.player?.name || 'Adventurer');
+      renderCalendarSection();
+      haptic(25);
+      showToast('顔認証 / 指紋認証ロックをONにしました！');
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  document.getElementById('btn-biometric-unlock').addEventListener('click', async () => {
+    const msgEl = document.getElementById('biometric-lock-msg');
+    try {
+      const ok = await verifyBiometric();
+      if (ok) {
+        document.getElementById('biometric-lock-screen').style.display = 'none';
+        haptic(20);
+      }
+    } catch (err) {
+      if (msgEl) msgEl.textContent = '認証がキャンセルされました。もう一度お試しください。';
+    }
+  });
 }
 
-function executeAiAction(act) {
+async function executeAiAction(act) {
   if (!act || !act.type) return null;
   switch (act.type) {
     case 'update_last_meal': {
@@ -1664,6 +1797,30 @@ function executeAiAction(act) {
       }
       return changes.length ? `プロフィール更新: ${changes.join(' / ')}` : null;
     }
+    case 'add_calendar_event': {
+      if (!act.summary || !act.start || !act.end) return null;
+      try {
+        await calendarService.createEvent({
+          summary: act.summary,
+          start: act.start,
+          end: act.end,
+          description: act.description || ''
+        });
+        renderCalendarSection();
+        return `Googleカレンダーに登録: ${act.summary} (${String(act.start).slice(5, 16).replace('T', ' ')})`;
+      } catch (err) {
+        return `カレンダー登録失敗: ${err.message}`;
+      }
+    }
+    case 'delete_calendar_event': {
+      try {
+        const deleted = await calendarService.deleteEventByTitle(act.title);
+        renderCalendarSection();
+        return deleted ? `Googleカレンダーから削除: ${deleted.summary}` : null;
+      } catch (err) {
+        return `カレンダー削除失敗: ${err.message}`;
+      }
+    }
     default:
       return null;
   }
@@ -1694,6 +1851,25 @@ function boot() {
   });
 
   setupEvents();
+  calendarService.init();
+  calendarService.subscribe(() => renderCalendarSection());
+  if (calendarService.getStatus().connected) {
+    calendarService.fetchUpcomingEvents(7).catch(() => {});
+  }
+
+  // 生体認証ロックが有効なら起動時にロック画面を表示して認証を促す
+  if (isBiometricEnabled()) {
+    const lockEl = document.getElementById('biometric-lock-screen');
+    if (lockEl) {
+      lockEl.style.display = 'flex';
+      verifyBiometric()
+        .then((ok) => {
+          if (ok) lockEl.style.display = 'none';
+        })
+        .catch(() => {});
+    }
+  }
+
   renderAll();
   store.initCloudSync();
 

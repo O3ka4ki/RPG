@@ -71,8 +71,9 @@ export function resizeImageToBase64(file, maxDim = 1024) {
 /**
  * 現在のRPGステータス・過去7日間の動き・今日の食事をシステムコンテキスト化
  */
-export function buildUserContext(state, activityMap) {
+export function buildUserContext(state, activityMap, calendarEvents = []) {
   const todayStr = formatLocalDate();
+  const nowIso = new Date().toISOString();
   const todayAct = activityMap[todayStr] || {};
   const dates = getLastNDates(7);
   const weekLines = dates.map((d) => {
@@ -98,6 +99,19 @@ export function buildUserContext(state, activityMap) {
   const favMealLines = favMeals.length
     ? favMeals.map((f) => `  - ${f.name}: ${f.calories}kcal (P${f.protein}g F${f.fat}g C${f.carbs}g)`).join('\n')
     : '  - まだ登録なし';
+
+  const calLines =
+    Array.isArray(calendarEvents) && calendarEvents.length
+      ? calendarEvents
+          .slice(0, 20)
+          .map((ev) => {
+            if (ev.allDay) return `  - ${ev.start} [終日] ${ev.summary}`;
+            const s = ev.start ? ev.start.slice(0, 16).replace('T', ' ') : '';
+            const e = ev.end ? ev.end.slice(11, 16) : '';
+            return `  - ${s}〜${e} ${ev.summary}`;
+          })
+          .join('\n')
+      : '  - 未連携または予定なし';
 
   const todayDow = new Date().getDay();
   const routines = state.weeklyRoutines || WEEKLY_ROUTINES;
@@ -162,6 +176,8 @@ ${mealLines}
 ${favMealLines}
 - 今日の曜日ルーティーン (${todayRoutine?.fullDay}, day=${todayDow}): ${todayRoutine?.title} [${routineDone ? '完了済み' : '未完了'}]
 - 週間ルーティーン一覧: ${weeklyRoutineSummary}
+- Googleカレンダー予定（今日〜7日先 / 現在時刻参考: ${nowIso}）:
+${calLines}
 - 現在のカスタムクエスト一覧:
 ${questLines}
 - 進行中スキル目標の一部: ${activeNodes}
@@ -196,7 +212,9 @@ ${questLines}
    [ACTION: {"type":"add_node","title":"新ノード名","category":"calisthenics|running|lifestyle|english|economy","maxLevel":3,"parentTitle":"親ノード名の一部","desc":"達成条件"}]
    [ACTION: {"type":"add_reward","name":"ご褒美名","icon":"🍜","cost":300}]
    [ACTION: {"type":"update_profile","name":"名前","heightCm":"172","weightKg":"65","bodyGoal":"目標","persona":"partner|kansai|science|spartan|rpg_guide","customPrompt":"指示"}]
-   ※dayは 0=日,1=月,2=火,3=水,4=木,5=金,6=土。update_goals / update_profile は変更したい項目のみでOK。`;
+   [ACTION: {"type":"add_calendar_event","summary":"予定タイトル","start":"2026-12-24T08:00:00+09:00","end":"2026-12-24T08:45:00+09:00","description":"メモ"}]
+   [ACTION: {"type":"delete_calendar_event","title":"削除する予定タイトルの一部"}]
+   ※dayは 0=日,1=月,2=火,3=水,4=木,5=金,6=土。カレンダー日時は必ず +09:00 付きのISO8601形式にすること。`;
 }
 
 async function callGemini(body) {
@@ -327,8 +345,8 @@ function buildNormalizedHistory(historyList) {
  * @param {object} activityMap
  * @param {Array} priorHistory - 今回送信する「直前まで」の会話履歴
  */
-export async function sendCoachChat(userMessage, imageFiles, state, activityMap, priorHistory = []) {
-  const context = buildUserContext(state, activityMap);
+export async function sendCoachChat(userMessage, imageFiles, state, activityMap, priorHistory = [], calendarEvents = []) {
+  const context = buildUserContext(state, activityMap, calendarEvents);
   const historyContents = buildNormalizedHistory(priorHistory);
 
   const files = Array.isArray(imageFiles) ? imageFiles : imageFiles ? [imageFiles] : [];

@@ -8,9 +8,24 @@
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/style.css?v=10">
+  <link rel="stylesheet" href="css/style.css?v=14">
 </head>
 <body>
+
+  <!-- Biometric Lock Screen (Face ID / Android Face & Fingerprint) -->
+  <div class="biometric-lock" id="biometric-lock-screen" style="display: none;">
+    <div class="biometric-lock-inner">
+      <div class="biometric-icon-ring">
+        <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/>
+          <path d="M9 10v1M15 10v1M12 10v3h-1M9 15c1.5 1.2 4.5 1.2 6 0"/>
+        </svg>
+      </div>
+      <h2>RPG Status</h2>
+      <p id="biometric-lock-msg">顔認証または指紋認証でロック解除してください</p>
+      <button class="btn-apple-primary" id="btn-biometric-unlock" style="max-width:260px;">顔認証 / 指紋でロック解除</button>
+    </div>
+  </div>
 
   <!-- Dynamic Island Style Toast -->
   <div class="toast-pill" id="toast-pill" aria-live="polite"></div>
@@ -178,6 +193,20 @@
         </div>
       </section>
 
+      <!-- Today's Google Calendar Schedule Card -->
+      <section class="apple-card" id="calendar-card">
+        <div class="card-header-row">
+          <h2 class="card-title">今日の予定</h2>
+          <div class="card-header-actions">
+            <button class="text-btn" id="btn-gcal-connect">Google連携</button>
+            <button class="icon-circle-btn" id="btn-gcal-refresh" title="予定を更新" style="display:none;">↻</button>
+          </div>
+        </div>
+        <div class="session-list" id="gcal-today-list">
+          <p class="empty-note">Googleカレンダーと連携すると、今日の予定をここに表示し、AIコーチが空き時間に合わせて提案＆予定登録まで行えます。</p>
+        </div>
+      </section>
+
       <!-- Today's Routine Shortcut -->
       <section class="apple-card routine-today-card">
         <div class="card-header-row">
@@ -328,6 +357,14 @@
           <h2 class="card-title">クラウド同期 ＆ データ管理</h2>
         </div>
         <div class="settings-list">
+          <button class="settings-row" id="btn-toggle-biometric">
+            <span id="label-biometric-status">顔認証 / 指紋認証ロック: OFF</span>
+            <span class="chevron">›</span>
+          </button>
+          <button class="settings-row" id="btn-gcal-settings-row">
+            <span id="label-gcal-status">Googleカレンダー連携: 未連携</span>
+            <span class="chevron">›</span>
+          </button>
           <button class="settings-row" id="btn-open-ai-settings">
             <span>✨ Gemini AIキー設定</span>
             <span class="chevron">›</span>
@@ -811,7 +848,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=13"></script>
+  <script type="module" src="js/app.js?v=14"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -822,7 +859,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=13').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=14').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>
