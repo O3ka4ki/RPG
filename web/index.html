@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/style.css?v=17">
+  <link rel="stylesheet" href="css/style.css?v=18">
 </head>
 <body>
 
@@ -31,28 +31,12 @@
   <div class="toast-pill" id="toast-pill" aria-live="polite"></div>
 
   <!-- Top App Bar -->
-  <header class="app-header">
+  <header class="app-header" id="main-app-header">
     <div class="header-left">
       <div class="header-date" id="header-date">----/--/--</div>
       <h1 class="header-title" id="header-title">サマリー</h1>
     </div>
     <div class="header-right">
-      <button class="sync-chip" id="btn-sync-chip" title="クラウド同期">
-        <span class="sync-dot" id="sync-dot"></span>
-        <span id="sync-label">同期中</span>
-      </button>
-      <button class="header-icon-btn" id="btn-open-ai-header" title="Gemini コーチ">
-        <svg viewBox="0 0 24 24" width="20" height="20">
-          <defs>
-            <linearGradient id="topGemGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#4285F4"/>
-              <stop offset="50%" stop-color="#9B72CB"/>
-              <stop offset="100%" stop-color="#D96570"/>
-            </linearGradient>
-          </defs>
-          <path fill="url(#topGemGrad)" d="M12 2C12.4 7.2 16.8 11.6 22 12C16.8 12.4 12.4 16.8 12 22C11.6 16.8 7.2 12.4 2 12C7.2 11.6 11.6 7.2 12 2Z"/>
-        </svg>
-      </button>
       <button class="header-icon-btn" id="btn-open-settings" title="設定">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="3"/>
@@ -122,40 +106,14 @@
             <strong class="mini-metric-val color-ex tabular"><span id="player-streak">0</span> <small>日</small></strong>
           </div>
         </div>
-
-        <div class="card-footnote">
-          <span id="activity-last-sync">Health Connect 同期待機中</span>
-          <span id="condition-pill" class="condition-pill">確認中</span>
-        </div>
       </section>
 
-      <!-- Quick Action Row (No Emojis, Clean SVG) -->
-      <section class="quick-ai-row">
-        <button class="quick-action-btn" id="btn-open-meal-sheet">
-          <span class="quick-svg-box">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-          </span>
-          <div>
-            <div class="quick-action-title">食事を記録</div>
-            <div class="quick-action-sub">写真・成分表から自動計算</div>
-          </div>
-        </button>
-        <button class="quick-action-btn quick-coach-btn" id="btn-open-ai-summary">
-          <span class="quick-svg-box">
-            <svg viewBox="0 0 24 24" width="20" height="20"><path fill="#A8C7FA" d="M12 2C12.4 7.2 16.8 11.6 22 12C16.8 12.4 12.4 16.8 12 22C11.6 16.8 7.2 12.4 2 12C7.2 11.6 11.6 7.2 12 2Z"/></svg>
-          </span>
-          <div>
-            <div class="quick-action-title">Gemini コーチ</div>
-            <div class="quick-action-sub">運動・食事・予定を相談</div>
-          </div>
-        </button>
-      </section>
-
-      <!-- Today's Nutrition & Calorie Balance Card (Slim, Tap to Open Detail) -->
+      <!-- Today's Nutrition & Calorie Balance Card (Slim, Tap to Open Detail, Inline Record Button) -->
       <section class="apple-card nutrition-card clickable-card" id="nutrition-card-trigger" role="button" tabindex="0">
         <div class="card-header-row">
           <h2 class="card-title">食事 ＆ カロリー収支</h2>
           <div class="card-header-actions">
+            <button type="button" class="apple-pill-btn" id="btn-open-meal-sheet">＋ 食事を記録</button>
             <span class="muted-label" id="meal-count-pill">0件 ›</span>
           </div>
         </div>
@@ -285,25 +243,10 @@
   </main>
 
   <!-- =========================================================
-       TAB 3: TRENDS & PROGRESS
+       TAB 3: ROUTINE & WEEKLY ACTIVITY SUMMARY
        ========================================================= -->
-  <main class="tab-view" id="view-stats">
+  <main class="tab-view" id="view-quests">
     <div class="page-stack">
-      <section class="apple-card radar-card">
-        <div class="card-header-row">
-          <h2 class="card-title">総合達成バランス</h2>
-          <span class="overall-score-pill tabular" id="stats-overall-score">0.0%</span>
-        </div>
-        <div class="radar-wrap" id="radar-container"></div>
-      </section>
-
-      <section class="apple-card">
-        <div class="card-header-row">
-          <h2 class="card-title">カテゴリ別進捗</h2>
-        </div>
-        <div class="category-bars-list" id="category-bars-list"></div>
-      </section>
-
       <section class="apple-card">
         <div class="card-header-row">
           <h2 class="card-title">週間アクティビティ集計</h2>
@@ -311,14 +254,7 @@
         </div>
         <div class="weekly-summary-grid" id="weekly-summary-grid"></div>
       </section>
-    </div>
-  </main>
 
-  <!-- =========================================================
-       TAB 4: ROUTINE & TASKS
-       ========================================================= -->
-  <main class="tab-view" id="view-quests">
-    <div class="page-stack">
       <section class="apple-card">
         <div class="card-header-row">
           <h2 class="card-title">曜日ルーティーン</h2>
@@ -339,6 +275,72 @@
   </main>
 
   <!-- =========================================================
+       TAB 4: GEMINI COACH CHAT (Google Gemini Dark Mode UI)
+       ========================================================= -->
+  <main class="tab-view gemini-tab-view" id="view-ai">
+    <div class="gemini-tab-shell">
+      <header class="gemini-header">
+        <button class="gemini-model-trigger" id="btn-ai-key-gear" title="モデル・AI設定">
+          <svg class="gemini-sparkle-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <defs>
+              <linearGradient id="gemGradHeader" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#4285F4"/>
+                <stop offset="50%" stop-color="#9B72CB"/>
+                <stop offset="100%" stop-color="#D96570"/>
+              </linearGradient>
+            </defs>
+            <path fill="url(#gemGradHeader)" d="M12 2C12.4 7.2 16.8 11.6 22 12C16.8 12.4 12.4 16.8 12 22C11.6 16.8 7.2 12.4 2 12C7.2 11.6 11.6 7.2 12 2Z"/>
+          </svg>
+          <span class="gemini-brand-name">Gemini</span>
+          <span class="gemini-model-pill" id="gemini-model-label">3.5 Flash</span>
+          <svg class="gemini-caret-svg" viewBox="0 0 24 24"><path fill="currentColor" d="M7 10l5 5 5-5z"/></svg>
+        </button>
+
+        <div class="gemini-header-actions">
+          <button class="gemini-icon-btn" id="btn-ai-clear" title="新しいチャット">
+            <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="gemini-key-banner" id="ai-key-banner" style="display: none;">
+        <span>Gemini API キーを設定すると会話と食事解析が使えます</span>
+        <button class="gemini-banner-btn" id="btn-ai-banner-setup">設定</button>
+      </div>
+
+      <div class="gemini-chat-scroll" id="ai-chat-scroll"></div>
+
+      <div class="gemini-composer-dock">
+        <div class="gemini-attach-preview" id="ai-attach-preview" style="display: none;">
+          <div class="ai-attach-thumbs" id="ai-attach-thumbs"></div>
+          <button type="button" class="gemini-icon-btn small" id="btn-ai-attach-clear" title="すべて解除">
+            <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <form class="gemini-composer" id="form-ai-chat">
+          <input type="text" id="input-ai-text" placeholder="Gemini に相談する" autocomplete="off">
+          <div class="gemini-composer-toolbar">
+            <div class="gemini-composer-left">
+              <label class="gemini-icon-btn" title="カメラで撮る">
+                <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+                <input type="file" id="input-ai-camera" accept="image/*" capture="environment" hidden>
+              </label>
+              <label class="gemini-icon-btn" title="写真を選択（複数可）">
+                <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M21 15l-5-5L5 21"/></svg>
+                <input type="file" id="input-ai-photo" accept="image/*" multiple hidden>
+              </label>
+            </div>
+            <button type="submit" class="gemini-send-btn" id="btn-ai-send" title="送信">
+              <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="M12 19V5M5 12l7-7 7 7"/></svg>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================================
        iOS FROSTED 4-TAB BAR
        ========================================================= -->
   <nav class="bottom-tab-bar tab-bar-4" role="tablist">
@@ -350,13 +352,13 @@
       <svg viewBox="0 0 24 24" class="tab-icon"><circle cx="12" cy="5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="5" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="19" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.8 7.2L6.3 15.8M13.2 7.2L17.7 15.8" stroke="currentColor" stroke-width="2"/></svg>
       <span>ロードマップ</span>
     </button>
-    <button class="tab-btn" data-tab="stats">
-      <svg viewBox="0 0 24 24" class="tab-icon"><path d="M4 19h16M7 16v-5M12 16V7M17 16v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <span>トレンド</span>
-    </button>
     <button class="tab-btn" data-tab="quests">
       <svg viewBox="0 0 24 24" class="tab-icon"><path d="M9 11l3 3 8-8M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span>ルーティーン</span>
+    </button>
+    <button class="tab-btn" data-tab="ai">
+      <svg viewBox="0 0 24 24" class="tab-icon"><path fill="currentColor" d="M12 2C12.4 7.2 16.8 11.6 22 12C16.8 12.4 12.4 16.8 12 22C11.6 16.8 7.2 12.4 2 12C7.2 11.6 11.6 7.2 12 2Z"/></svg>
+      <span>Gemini</span>
     </button>
   </nav>
 
@@ -783,72 +785,7 @@
     </div>
   </div>
 
-  <!-- 9. Fullscreen AI Coach Modal (Google Gemini Dark Mode UI) -->
-  <div class="ai-modal gemini-ui" id="ai-coach-modal" aria-hidden="true">
-    <header class="gemini-header">
-      <button class="gemini-model-trigger" id="btn-ai-key-gear" title="モデル・AI設定">
-        <svg class="gemini-sparkle-svg" viewBox="0 0 24 24" aria-hidden="true">
-          <defs>
-            <linearGradient id="gemGradHeader" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#4285F4"/>
-              <stop offset="50%" stop-color="#9B72CB"/>
-              <stop offset="100%" stop-color="#D96570"/>
-            </linearGradient>
-          </defs>
-          <path fill="url(#gemGradHeader)" d="M12 2C12.4 7.2 16.8 11.6 22 12C16.8 12.4 12.4 16.8 12 22C11.6 16.8 7.2 12.4 2 12C7.2 11.6 11.6 7.2 12 2Z"/>
-        </svg>
-        <span class="gemini-brand-name">Gemini</span>
-        <span class="gemini-model-pill" id="gemini-model-label">3.5 Flash</span>
-        <svg class="gemini-caret-svg" viewBox="0 0 24 24"><path fill="currentColor" d="M7 10l5 5 5-5z"/></svg>
-      </button>
-
-      <div class="gemini-header-actions">
-        <button class="gemini-icon-btn" id="btn-ai-clear" title="新しいチャット">
-          <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-        </button>
-        <button class="gemini-icon-btn" id="btn-ai-close" title="閉じる">
-          <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M18 6L6 18M6 6l12 12"/></svg>
-        </button>
-      </div>
-    </header>
-
-    <div class="gemini-key-banner" id="ai-key-banner" style="display: none;">
-      <span>Gemini API キーを設定すると会話と食事解析が使えます</span>
-      <button class="gemini-banner-btn" id="btn-ai-banner-setup">設定</button>
-    </div>
-
-    <div class="gemini-chat-scroll" id="ai-chat-scroll"></div>
-
-    <div class="gemini-composer-dock">
-      <div class="gemini-attach-preview" id="ai-attach-preview" style="display: none;">
-        <div class="ai-attach-thumbs" id="ai-attach-thumbs"></div>
-        <button type="button" class="gemini-icon-btn small" id="btn-ai-attach-clear" title="すべて解除">
-          <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M18 6L6 18M6 6l12 12"/></svg>
-        </button>
-      </div>
-
-      <form class="gemini-composer" id="form-ai-chat">
-        <input type="text" id="input-ai-text" placeholder="Gemini に相談する" autocomplete="off">
-        <div class="gemini-composer-toolbar">
-          <div class="gemini-composer-left">
-            <label class="gemini-icon-btn" title="カメラで撮る">
-              <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
-              <input type="file" id="input-ai-camera" accept="image/*" capture="environment" hidden>
-            </label>
-            <label class="gemini-icon-btn" title="写真を選択（複数可）">
-              <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M21 15l-5-5L5 21"/></svg>
-              <input type="file" id="input-ai-photo" accept="image/*" multiple hidden>
-            </label>
-          </div>
-          <button type="submit" class="gemini-send-btn" id="btn-ai-send" title="送信">
-            <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="M12 19V5M5 12l7-7 7 7"/></svg>
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <script type="module" src="js/app.js?v=17"></script>
+  <script type="module" src="js/app.js?v=18"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -859,7 +796,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=17').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=18').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>

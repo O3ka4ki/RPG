@@ -2329,3 +2329,21 @@ html, body {
 .quick-coach-btn .quick-svg-box {
   background: rgba(168, 199, 250, 0.14);
 }
+
+/* Gemini Embedded Tab View */
+.tab-view.gemini-tab-view {
+  padding-bottom: 0;
+  background: #131314;
+}
+
+.gemini-tab-shell {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--tabbar-height) - env(safe-area-inset-bottom));
+  background: #131314;
+  color: #e3e3e3;
+}
+
+.gemini-tab-shell .gemini-composer-dock {
+  padding-bottom: 10px;
+}

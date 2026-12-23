@@ -27,8 +27,8 @@ const WEEKDAY_SHORT = ['日', '月', '火', '水', '木', '金', '土'];
 const TAB_TITLES = {
   today: 'サマリー',
   board: 'ロードマップ',
-  stats: 'トレンド',
-  quests: 'ルーティーン'
+  quests: 'ルーティーン',
+  ai: 'Gemini'
 };
 
 let currentTab = 'today';
@@ -107,6 +107,10 @@ function switchTab(next, fromPopState = false) {
   currentTab = next;
   document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === next));
   document.querySelectorAll('.tab-view').forEach((v) => v.classList.toggle('active', v.id === `view-${next}`));
+
+  const mainHeader = document.getElementById('main-app-header');
+  if (mainHeader) mainHeader.style.display = next === 'ai' ? 'none' : 'flex';
+
   renderHeader(store.state, store.syncStatus);
 
   if (!fromPopState && prev === 'today' && next !== 'today') {
@@ -121,6 +125,8 @@ function switchTab(next, fromPopState = false) {
       boardInitialized = true;
       requestAnimationFrame(() => boardController.focusOnNode('root_main', 0.68));
     }
+  } else if (next === 'ai') {
+    renderAiChat(store.state);
   }
 }
 
@@ -223,23 +229,6 @@ function renderActivitySection(state) {
   document.getElementById('val-distance').textContent = distKm;
   document.getElementById('val-total-kcal').textContent = totalKcal.toLocaleString('ja-JP');
 
-  const condInfo = computeActivityCondition(moveRatio, exRatio, stepsRatio);
-  const condPill = document.getElementById('condition-pill');
-  if (condPill) {
-    condPill.textContent = condInfo.condition;
-    condPill.style.color = condInfo.color;
-  }
-
-  const syncEl = document.getElementById('activity-last-sync');
-  if (today.updatedAt) {
-    const d = new Date(today.updatedAt);
-    const hh = String(d.getHours()).padStart(2, '0');
-    const mm = String(d.getMinutes()).padStart(2, '0');
-    syncEl.textContent = `Health Connect 同期: ${hh}:${mm}`;
-  } else {
-    syncEl.textContent = 'Health Connect 今日のデータ待機中';
-  }
-
   // Sessions
   const sessions = today.sessions || [];
   document.getElementById('session-count-label').textContent = `${sessions.length}件`;
@@ -332,29 +321,10 @@ function renderTodayRoutine(state) {
 }
 
 function renderStatsTab(state) {
-  const { averages, overallAvg } = store.getCategoryScores();
-  document.getElementById('stats-overall-score').textContent = `${overallAvg.toFixed(1)}%`;
+  // Weekly activity summary (now inside Routine tab)
+  const gridEl = document.getElementById('weekly-summary-grid');
+  if (!gridEl) return;
 
-  renderRadarSvg(document.getElementById('radar-container'), averages);
-
-  document.getElementById('category-bars-list').innerHTML = Object.entries(CATEGORIES)
-    .map(([key, info]) => {
-      const score = averages[key] || 0;
-      return `
-        <div class="cat-bar-item">
-          <div class="cat-bar-top">
-            <span>${info.name}</span>
-            <span class="tabular" style="color: ${info.color}">${score.toFixed(1)}%</span>
-          </div>
-          <div class="xp-track">
-            <div class="xp-fill" style="width: ${score}%; background: ${info.color};"></div>
-          </div>
-        </div>
-      `;
-    })
-    .join('');
-
-  // Weekly activity summary
   const dates = getLastNDates(7);
   let sumSteps = 0;
   let sumDist = 0;
@@ -369,7 +339,7 @@ function renderStatsTab(state) {
     if (Number(rec.steps || 0) >= state.goals.steps) goalDays++;
   });
 
-  document.getElementById('weekly-summary-grid').innerHTML = `
+  gridEl.innerHTML = `
     <div class="mini-metric">
       <span class="mini-metric-label">週間合計歩数</span>
       <strong class="mini-metric-val color-steps tabular">${Math.round(sumSteps).toLocaleString('ja-JP')} <small>歩</small></strong>
@@ -1213,8 +1183,8 @@ function setupEvents() {
     const ok = await store.pushCloudNow();
     showToast(ok ? '☁️ Firestore と同期しました' : '同期に失敗しました');
   };
-  document.getElementById('btn-sync-chip').addEventListener('click', doCloudSync);
-  document.getElementById('btn-force-sync').addEventListener('click', doCloudSync);
+  document.getElementById('btn-sync-chip')?.addEventListener('click', doCloudSync);
+  document.getElementById('btn-force-sync')?.addEventListener('click', doCloudSync);
 
   // Export / Import / Reset
   document.getElementById('btn-export-json').addEventListener('click', () => {
@@ -1282,7 +1252,10 @@ function setupEvents() {
     openSheet('sheet-meal-detail');
   });
 
-  document.getElementById('btn-open-meal-sheet').addEventListener('click', () => openMealSheet(null));
+  document.getElementById('btn-open-meal-sheet').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openMealSheet(null);
+  });
   document.getElementById('btn-add-meal-inline').addEventListener('click', () => openMealSheet(null));
 
   const handleMealPhotoPick = async (file) => {
@@ -1394,27 +1367,8 @@ function setupEvents() {
   });
 
   // ========================================================================
-  // AI COACH MODAL & SETTINGS
+  // AI COACH TAB & SETTINGS
   // ========================================================================
-  const aiModal = document.getElementById('ai-coach-modal');
-  const openAiCoach = () => {
-    haptic(12);
-    if (!aiModal.classList.contains('active')) {
-      pushBackLayer('ai-coach');
-    }
-    aiModal.classList.add('active');
-    aiModal.setAttribute('aria-hidden', 'false');
-    renderAiChat(store.state);
-  };
-  const closeAiCoach = (fromPopState = false) => {
-    const wasOpen = aiModal.classList.contains('active');
-    aiModal.classList.remove('active');
-    aiModal.setAttribute('aria-hidden', 'true');
-    if (wasOpen && !fromPopState) {
-      popBackLayerSilently();
-    }
-  };
-
   const openAiSettingsSheet = () => {
     const p = store.state.aiProfile || {};
     document.getElementById('input-ai-persona').value = p.persona || 'partner';
@@ -1428,12 +1382,9 @@ function setupEvents() {
     openSheet('sheet-ai-settings');
   };
 
-  document.getElementById('btn-open-ai-header').addEventListener('click', openAiCoach);
-  document.getElementById('btn-open-ai-summary').addEventListener('click', openAiCoach);
-  document.getElementById('btn-ai-close').addEventListener('click', () => closeAiCoach(false));
-  document.getElementById('btn-ai-key-gear').addEventListener('click', openAiSettingsSheet);
-  document.getElementById('btn-ai-banner-setup').addEventListener('click', openAiSettingsSheet);
-  document.getElementById('btn-open-ai-settings').addEventListener('click', openAiSettingsSheet);
+  document.getElementById('btn-ai-key-gear')?.addEventListener('click', openAiSettingsSheet);
+  document.getElementById('btn-ai-banner-setup')?.addEventListener('click', openAiSettingsSheet);
+  document.getElementById('btn-open-ai-settings')?.addEventListener('click', openAiSettingsSheet);
 
   document.getElementById('btn-add-memory').addEventListener('click', () => {
     const input = document.getElementById('input-new-memory');
