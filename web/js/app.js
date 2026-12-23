@@ -53,14 +53,67 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
 }
 
-function openSheet(id) {
-  closeAllSheets();
-  const el = document.getElementById(id);
-  if (el) el.classList.add('active');
+let navDepth = 0;
+let suppressPopClose = false;
+
+function pushBackLayer(tag) {
+  try {
+    history.pushState({ rpgLayer: tag, depth: ++navDepth }, '', '');
+  } catch {}
 }
 
-function closeAllSheets() {
+function popBackLayerSilently() {
+  if (navDepth > 0) {
+    navDepth--;
+    suppressPopClose = true;
+    try { history.back(); } catch {}
+    setTimeout(() => { suppressPopClose = false; }, 120);
+  }
+}
+
+function getActiveSheet() {
+  return document.querySelector('.sheet-backdrop.active');
+}
+
+function openSheet(id) {
+  const alreadyOpen = Boolean(getActiveSheet());
   document.querySelectorAll('.sheet-backdrop').forEach((s) => s.classList.remove('active'));
+  const el = document.getElementById(id);
+  if (el) {
+    el.classList.add('active');
+    if (!alreadyOpen) pushBackLayer(`sheet:${id}`);
+  }
+}
+
+function closeAllSheets(fromPopState = false) {
+  const wasOpen = Boolean(getActiveSheet());
+  document.querySelectorAll('.sheet-backdrop').forEach((s) => s.classList.remove('active'));
+  if (wasOpen && !fromPopState) {
+    popBackLayerSilently();
+  }
+}
+
+function switchTab(next, fromPopState = false) {
+  if (!next || next === currentTab) return;
+  const prev = currentTab;
+  currentTab = next;
+  document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === next));
+  document.querySelectorAll('.tab-view').forEach((v) => v.classList.toggle('active', v.id === `view-${next}`));
+  renderHeader(store.state, store.syncStatus);
+
+  if (!fromPopState && prev === 'today' && next !== 'today') {
+    pushBackLayer(`tab:${next}`);
+  } else if (!fromPopState && prev !== 'today' && next === 'today') {
+    popBackLayerSilently();
+  }
+
+  if (next === 'board' && boardController) {
+    boardController.render(store.state.nodes);
+    if (!boardInitialized) {
+      boardInitialized = true;
+      requestAnimationFrame(() => boardController.focusOnNode('root_main', 0.68));
+    }
+  }
 }
 
 function escapeHtml(str) {
@@ -618,33 +671,61 @@ function renderAiChat(state) {
 }
 
 function renderFavoriteMeals(state = store.state) {
+  const favs = state.favoriteMeals || [];
+
+  // 1. 食事記録シート内の簡易一覧
   const listEl = document.getElementById('fav-meals-list');
   const secEl = document.getElementById('fav-meals-section');
-  if (!listEl || !secEl) return;
-  const favs = state.favoriteMeals || [];
-  if (!favs.length) {
-    secEl.style.display = 'none';
-    return;
-  }
-  secEl.style.display = 'block';
-  listEl.innerHTML = favs
-    .map(
-      (f) => `
-        <div class="row-tile">
-          <div class="row-tile-left">
-            <div>
-              <div class="row-tile-title">${escapeHtml(f.name)}</div>
-              <div class="row-tile-sub tabular">${f.calories}kcal (P${f.protein} F${f.fat} C${f.carbs})</div>
+  if (listEl && secEl) {
+    if (!favs.length) {
+      secEl.style.display = 'none';
+    } else {
+      secEl.style.display = 'block';
+      listEl.innerHTML = favs
+        .map(
+          (f) => `
+            <div class="row-tile">
+              <div class="row-tile-left">
+                <div>
+                  <div class="row-tile-title">${escapeHtml(f.name)}</div>
+                  <div class="row-tile-sub tabular">${f.calories}kcal (P${f.protein} F${f.fat} C${f.carbs})</div>
+                </div>
+              </div>
+              <button type="button" class="btn-complete-pill" data-quick-fav-meal="${f.id}">記録</button>
             </div>
-          </div>
-          <div style="display:flex; gap:6px; align-items:center;">
-            <button type="button" class="btn-complete-pill" data-quick-fav-meal="${f.id}">記録</button>
-            <button type="button" class="meal-del-btn" data-del-fav-meal="${f.id}">削除</button>
-          </div>
-        </div>
-      `
-    )
-    .join('');
+          `
+        )
+        .join('');
+    }
+  }
+
+  // 2. My定番管理・編集シート内の一覧
+  const mgrList = document.getElementById('fav-manager-list');
+  if (mgrList) {
+    if (!favs.length) {
+      mgrList.innerHTML = '<p class="empty-note">まだMy定番メニューはありません。下のフォームから追加するか、AIチャットで「今のを定番に登録して」と伝えてください。</p>';
+    } else {
+      mgrList.innerHTML = favs
+        .map(
+          (f) => `
+            <div class="row-tile">
+              <div class="row-tile-left">
+                <div>
+                  <div class="row-tile-title">${escapeHtml(f.name)}</div>
+                  <div class="row-tile-sub tabular">${f.calories}kcal (P${f.protein} F${f.fat} C${f.carbs})</div>
+                </div>
+              </div>
+              <div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">
+                <button type="button" class="btn-complete-pill" data-quick-fav-meal="${f.id}">記録</button>
+                <button type="button" class="apple-pill-btn" data-edit-fav-meal="${f.id}">編集</button>
+                <button type="button" class="meal-del-btn" data-del-fav-meal="${f.id}">削除</button>
+              </div>
+            </div>
+          `
+        )
+        .join('');
+    }
+  }
 }
 
 function renderAiMemoryList(state = store.state) {
@@ -747,28 +828,40 @@ function setupEvents() {
       const next = btn.dataset.tab;
       if (!next) return;
       haptic(10);
-      currentTab = next;
-      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
-      document.querySelectorAll('.tab-view').forEach((v) => v.classList.toggle('active', v.id === `view-${next}`));
-      renderHeader(store.state, store.syncStatus);
-
-      if (next === 'board' && boardController) {
-        boardController.render(store.state.nodes);
-        if (!boardInitialized) {
-          boardInitialized = true;
-          requestAnimationFrame(() => boardController.focusOnNode('root_main', 0.68));
-        }
-      }
+      switchTab(next, false);
     });
+  });
+
+  // Android 左端/右端スワイプ（戻るジェスチャー）＆ブラウザ戻るボタン対応
+  window.addEventListener('popstate', () => {
+    if (suppressPopClose) return;
+    navDepth = Math.max(0, navDepth - 1);
+
+    // 1. ボトムシートが開いていればシートだけ閉じる
+    if (getActiveSheet()) {
+      closeAllSheets(true);
+      return;
+    }
+    // 2. AIチャット画面が開いていれば閉じる
+    const aiEl = document.getElementById('ai-coach-modal');
+    if (aiEl && aiEl.classList.contains('active')) {
+      aiEl.classList.remove('active');
+      aiEl.setAttribute('aria-hidden', 'true');
+      return;
+    }
+    // 3. サマリー以外のタブにいればサマリーへ戻る
+    if (currentTab !== 'today') {
+      switchTab('today', true);
+    }
   });
 
   // Close Sheets
   document.querySelectorAll('[data-close-sheet]').forEach((btn) => {
-    btn.addEventListener('click', closeAllSheets);
+    btn.addEventListener('click', () => closeAllSheets(false));
   });
   document.querySelectorAll('.sheet-backdrop').forEach((bg) => {
     bg.addEventListener('click', (e) => {
-      if (e.target === bg) closeAllSheets();
+      if (e.target === bg) closeAllSheets(false);
     });
   });
 
@@ -902,6 +995,23 @@ function setupEvents() {
         closeAllSheets();
         haptic(20);
         showToast(`${fav.name} (${fav.calories}kcal) を記録しました (+15 XP)`);
+      }
+      return;
+    }
+
+    const editFavBtn = e.target.closest('[data-edit-fav-meal]');
+    if (editFavBtn) {
+      const fav = (store.state.favoriteMeals || []).find((f) => f.id === editFavBtn.dataset.editFavMeal);
+      if (fav) {
+        document.getElementById('fav-form-heading').textContent = `「${fav.name}」を編集中`;
+        document.getElementById('input-fav-id').value = fav.id;
+        document.getElementById('input-fav-name').value = fav.name;
+        document.getElementById('input-fav-kcal').value = fav.calories;
+        document.getElementById('input-fav-p').value = fav.protein;
+        document.getElementById('input-fav-f').value = fav.fat;
+        document.getElementById('input-fav-c').value = fav.carbs;
+        document.getElementById('btn-fav-form-submit').textContent = '更新する';
+        document.getElementById('input-fav-name').focus();
       }
       return;
     }
@@ -1158,19 +1268,60 @@ function setupEvents() {
     showToast(`${added.name} (${added.calories}kcal) を記録しました (+15 XP)`);
   });
 
+  const resetFavForm = () => {
+    document.getElementById('form-fav-meal').reset();
+    document.getElementById('input-fav-id').value = '';
+    document.getElementById('fav-form-heading').textContent = '新しい定番を追加';
+    document.getElementById('btn-fav-form-submit').textContent = '保存する';
+  };
+
+  document.getElementById('btn-open-fav-manager').addEventListener('click', () => {
+    resetFavForm();
+    renderFavoriteMeals(store.state);
+    openSheet('sheet-fav-meals');
+  });
+
+  document.getElementById('btn-fav-form-reset').addEventListener('click', resetFavForm);
+
+  document.getElementById('form-fav-meal').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = document.getElementById('input-fav-id').value || undefined;
+    const saved = store.saveFavoriteMeal({
+      id,
+      name: document.getElementById('input-fav-name').value,
+      calories: document.getElementById('input-fav-kcal').value,
+      protein: document.getElementById('input-fav-p').value,
+      fat: document.getElementById('input-fav-f').value,
+      carbs: document.getElementById('input-fav-c').value
+    });
+    if (saved) {
+      resetFavForm();
+      renderFavoriteMeals(store.state);
+      haptic(18);
+      showToast(id ? `My定番「${saved.name}」を更新しました` : `My定番「${saved.name}」を追加しました`);
+    }
+  });
+
   // ========================================================================
   // AI COACH MODAL & SETTINGS
   // ========================================================================
   const aiModal = document.getElementById('ai-coach-modal');
   const openAiCoach = () => {
     haptic(12);
+    if (!aiModal.classList.contains('active')) {
+      pushBackLayer('ai-coach');
+    }
     aiModal.classList.add('active');
     aiModal.setAttribute('aria-hidden', 'false');
     renderAiChat(store.state);
   };
-  const closeAiCoach = () => {
+  const closeAiCoach = (fromPopState = false) => {
+    const wasOpen = aiModal.classList.contains('active');
     aiModal.classList.remove('active');
     aiModal.setAttribute('aria-hidden', 'true');
+    if (wasOpen && !fromPopState) {
+      popBackLayerSilently();
+    }
   };
 
   const openAiSettingsSheet = () => {
@@ -1188,7 +1339,7 @@ function setupEvents() {
 
   document.getElementById('btn-open-ai-header').addEventListener('click', openAiCoach);
   document.getElementById('btn-open-ai-summary').addEventListener('click', openAiCoach);
-  document.getElementById('btn-ai-close').addEventListener('click', closeAiCoach);
+  document.getElementById('btn-ai-close').addEventListener('click', () => closeAiCoach(false));
   document.getElementById('btn-ai-key-gear').addEventListener('click', openAiSettingsSheet);
   document.getElementById('btn-ai-banner-setup').addEventListener('click', openAiSettingsSheet);
   document.getElementById('btn-open-ai-settings').addEventListener('click', openAiSettingsSheet);

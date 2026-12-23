@@ -547,16 +547,22 @@ class RpgStore {
     const name = String(meal.name || '').trim();
     if (!name) return null;
     const entry = {
-      id: `fav_${Date.now()}`,
+      id: meal.id || `fav_${Date.now()}`,
       name,
       calories: Math.max(0, Math.round(Number(meal.calories || 0))),
       protein: Math.max(0, Math.round(Number(meal.protein || 0))),
       fat: Math.max(0, Math.round(Number(meal.fat || 0))),
       carbs: Math.max(0, Math.round(Number(meal.carbs || 0)))
     };
-    const existingIdx = this.state.favoriteMeals.findIndex((f) => f.name.toLowerCase() === name.toLowerCase());
+    const byIdIdx = meal.id ? this.state.favoriteMeals.findIndex((f) => f.id === meal.id) : -1;
+    const byNameIdx = this.state.favoriteMeals.findIndex((f) => f.name.toLowerCase() === name.toLowerCase());
+    const existingIdx = byIdIdx >= 0 ? byIdIdx : byNameIdx;
     if (existingIdx >= 0) {
-      this.state.favoriteMeals[existingIdx] = { ...this.state.favoriteMeals[existingIdx], ...entry, id: this.state.favoriteMeals[existingIdx].id };
+      this.state.favoriteMeals[existingIdx] = {
+        ...this.state.favoriteMeals[existingIdx],
+        ...entry,
+        id: this.state.favoriteMeals[existingIdx].id
+      };
     } else {
       this.state.favoriteMeals.unshift(entry);
     }

@@ -149,7 +149,10 @@
       <section class="apple-card nutrition-card">
         <div class="card-header-row">
           <h2 class="card-title">食事 ＆ カロリー収支</h2>
-          <button class="text-btn" id="btn-add-meal-inline">＋ 記録</button>
+          <div class="card-header-actions">
+            <button class="text-btn" id="btn-open-fav-manager">My定番</button>
+            <button class="text-btn" id="btn-add-meal-inline">＋ 記録</button>
+          </div>
         </div>
         <div class="calorie-balance-grid">
           <div class="mini-metric">
@@ -620,6 +623,55 @@
     </div>
   </div>
 
+  <!-- 7.5. My Favorite Meals Manager & Editor Sheet -->
+  <div class="sheet-backdrop" id="sheet-fav-meals">
+    <div class="apple-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div>
+          <span class="sheet-kicker">MY FAVORITE MEALS</span>
+          <h3 class="sheet-title">My定番メニュー</h3>
+        </div>
+        <button class="sheet-close" data-close-sheet>✕</button>
+      </div>
+
+      <div class="meal-list" id="fav-manager-list" style="margin-bottom: 16px;"></div>
+
+      <form id="form-fav-meal" class="apple-form">
+        <div class="settings-section-title" id="fav-form-heading">新しい定番を追加</div>
+        <input type="hidden" id="input-fav-id">
+        <label class="form-field">
+          <span>定番メニュー名</span>
+          <input type="text" id="input-fav-name" required placeholder="例: いつものプロテイン / 鶏むね200g＋白米200g">
+        </label>
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>カロリー (kcal)</span>
+            <input type="number" id="input-fav-kcal" min="0" value="0" required>
+          </label>
+          <label class="form-field">
+            <span>タンパク質 P (g)</span>
+            <input type="number" id="input-fav-p" min="0" value="0" required>
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>脂質 F (g)</span>
+            <input type="number" id="input-fav-f" min="0" value="0" required>
+          </label>
+          <label class="form-field">
+            <span>炭水化物 C (g)</span>
+            <input type="number" id="input-fav-c" min="0" value="0" required>
+          </label>
+        </div>
+        <div class="sheet-sub-actions">
+          <button type="button" class="btn-apple-secondary" id="btn-fav-form-reset">クリア</button>
+          <button type="submit" class="btn-apple-primary" id="btn-fav-form-submit">保存する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 8. AI Customize & Settings Sheet -->
   <div class="sheet-backdrop" id="sheet-ai-settings">
     <div class="apple-sheet">
@@ -758,7 +810,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=11"></script>
+  <script type="module" src="js/app.js?v=12"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -769,7 +821,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=11').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=12').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>
