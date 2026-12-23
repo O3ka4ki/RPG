@@ -729,9 +729,9 @@ function renderSleepSection(state = store.state) {
     if (lastLog && lastLog.durationMinutes) {
       const h = Math.floor(lastLog.durationMinutes / 60);
       const m = lastLog.durationMinutes % 60;
-      lastLabel.textContent = `直近: ${h}時間${String(m).padStart(2, '0')}分`;
+      lastLabel.textContent = `直近: ${h}時間${String(m).padStart(2, '0')}分 ›`;
     } else {
-      lastLabel.textContent = '直近: 未記録';
+      lastLabel.textContent = '直近: 未記録 ›';
     }
   }
 
@@ -751,11 +751,86 @@ function renderSleepSection(state = store.state) {
     }
     const badgeEl = document.getElementById('sleep-status-badge');
     if (badgeEl) {
-      badgeEl.textContent = sleepAlarm.isRinging ? '🔔 目覚ましが鳴っています！' : 'おやすみ計測中';
+      badgeEl.textContent = sleepAlarm.isRinging ? '目覚まし時刻です' : 'おやすみ計測中';
     }
   } else {
     idleView.style.display = 'block';
     activeView.style.display = 'none';
+  }
+  renderSleepDetail(state);
+}
+
+function renderSleepDetail(state = store.state) {
+  const logs = state.sleep?.logs || {};
+  const dates = getLastNDates(7);
+  const todayStr = formatLocalDate();
+  const minsList = dates.map((d) => Number(logs[d]?.durationMinutes || 0));
+  const recorded = minsList.filter((v) => v > 0);
+  const avgMins = recorded.length ? Math.round(recorded.reduce((a, b) => a + b, 0) / recorded.length) : 0;
+
+  const avgEl = document.getElementById('sleep-week-avg');
+  const cntEl = document.getElementById('sleep-week-count');
+  if (avgEl) {
+    avgEl.textContent = avgMins
+      ? `7日間平均 ${Math.floor(avgMins / 60)}時間${String(avgMins % 60).padStart(2, '0')}分`
+      : '7日間平均 --';
+  }
+  if (cntEl) cntEl.textContent = `記録 ${recorded.length}日`;
+
+  const barsEl = document.getElementById('sleep-week-bars');
+  if (barsEl) {
+    const maxMins = Math.max(480, ...minsList);
+    barsEl.innerHTML = dates
+      .map((dateStr, i) => {
+        const m = minsList[i];
+        const pct = m > 0 ? Math.max(8, Math.round((m / maxMins) * 100)) : 4;
+        const hrsLabel = m > 0 ? `${(m / 60).toFixed(1)}h` : '--';
+        const d = new Date(`${dateStr}T00:00:00`);
+        const isToday = dateStr === todayStr;
+        return `
+          <div class="bar-col ${isToday ? 'is-today' : ''}" style="--bar-color: #BF5AF2">
+            <span class="bar-num tabular">${hrsLabel}</span>
+            <div class="bar-track"><div class="bar-fill" style="height: ${pct}%;"></div></div>
+            <span class="bar-day">${WEEKDAY_SHORT[d.getDay()]}</span>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  const listEl = document.getElementById('sleep-history-list');
+  if (listEl) {
+    const entries = Object.values(logs)
+      .filter((x) => x && x.date)
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+      .slice(0, 14);
+    if (!entries.length) {
+      listEl.innerHTML = '<p class="empty-note">睡眠記録はまだありません。下のフォームから手動で記録することもできます。</p>';
+    } else {
+      listEl.innerHTML = entries
+        .map((rec) => {
+          const h = Math.floor((rec.durationMinutes || 0) / 60);
+          const m = (rec.durationMinutes || 0) % 60;
+          const bed = rec.bedTime ? new Date(rec.bedTime) : null;
+          const wake = rec.wakeTime ? new Date(rec.wakeTime) : null;
+          const rangeStr =
+            bed && wake
+              ? `${String(bed.getHours()).padStart(2, '0')}:${String(bed.getMinutes()).padStart(2, '0')} 〜 ${String(wake.getHours()).padStart(2, '0')}:${String(wake.getMinutes()).padStart(2, '0')}`
+              : '';
+          return `
+            <div class="row-tile">
+              <div class="row-tile-left">
+                <div>
+                  <div class="row-tile-title tabular">${escapeHtml(rec.date)} ・ ${h}時間${String(m).padStart(2, '0')}分</div>
+                  <div class="row-tile-sub tabular">${escapeHtml(rangeStr)}</div>
+                </div>
+              </div>
+              <button type="button" class="meal-del-btn" data-delete-sleep="${escapeHtml(rec.date)}">削除</button>
+            </div>
+          `;
+        })
+        .join('');
+    }
   }
 }
 
@@ -1051,6 +1126,13 @@ function setupEvents() {
       store.deleteFavoriteMeal(delFavBtn.dataset.delFavMeal);
       renderFavoriteMeals(store.state);
       showToast('My定番から削除しました');
+      return;
+    }
+
+    const delSleepBtn = e.target.closest('[data-delete-sleep]');
+    if (delSleepBtn) {
+      store.deleteSleepLog(delSleepBtn.dataset.deleteSleep);
+      showToast('睡眠記録を削除しました');
     }
   });
 
@@ -1618,6 +1700,28 @@ function setupEvents() {
       showToast(`☀️ おはよう！睡眠 ${h}時間${String(m).padStart(2, '0')}分 を記録 (+${res.xp} XP / +${res.gold} G)`);
     }
   };
+
+  // Sleep card tap -> open sleep detail sheet (ignore taps on buttons/inputs inside)
+  document.getElementById('sleep-card')?.addEventListener('click', (e) => {
+    if (e.target.closest('button, input, label')) return;
+    haptic(10);
+    const dateInput = document.getElementById('input-sleep-date');
+    if (dateInput && !dateInput.value) dateInput.value = formatLocalDate();
+    renderSleepDetail(store.state);
+    openSheet('sheet-sleep-detail');
+  });
+
+  document.getElementById('form-manual-sleep')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const dateKey = document.getElementById('input-sleep-date').value || formatLocalDate();
+    const bed = document.getElementById('input-sleep-bed').value;
+    const wake = document.getElementById('input-sleep-wake').value;
+    const rec = store.saveManualSleep(dateKey, bed, wake);
+    const h = Math.floor(rec.durationMinutes / 60);
+    const m = rec.durationMinutes % 60;
+    haptic(20);
+    showToast(`睡眠記録を保存しました (${h}時間${String(m).padStart(2, '0')}分)`);
+  });
 
   document.getElementById('btn-sleep-start').addEventListener('click', () => {
     const alarmTime = document.getElementById('input-alarm-time').value || '07:00';

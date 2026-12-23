@@ -138,11 +138,11 @@
         </div>
       </section>
 
-      <!-- Sleep Time & Alarm Card -->
-      <section class="apple-card sleep-card" id="sleep-card">
+      <!-- Sleep Time & Alarm Card (Tap to Open Sleep Detail) -->
+      <section class="apple-card sleep-card clickable-card" id="sleep-card" role="button" tabindex="0">
         <div class="card-header-row">
           <h2 class="card-title">睡眠 ＆ 目覚まし</h2>
-          <span class="muted-label tabular" id="sleep-last-duration">直近: 未記録</span>
+          <span class="muted-label tabular" id="sleep-last-duration">直近: 未記録 ›</span>
         </div>
 
         <div id="sleep-idle-view">
@@ -177,23 +177,6 @@
           <span class="muted-label" id="today-weekday-label">--曜日</span>
         </div>
         <div id="today-routine-slot"></div>
-      </section>
-
-      <!-- 7-Day Activity Trend Card -->
-      <section class="apple-card">
-        <div class="card-header-row">
-          <h2 class="card-title">過去7日間の動き</h2>
-          <div class="segmented-mini" id="trend-metric-switch">
-            <button class="seg-btn active" data-metric="steps">歩数</button>
-            <button class="seg-btn" data-metric="activeCaloriesKcal">kcal</button>
-            <button class="seg-btn" data-metric="exerciseMinutes">運動</button>
-          </div>
-        </div>
-        <div class="trend-summary-line">
-          <span id="trend-avg-label" class="tabular">平均 --</span>
-          <span id="trend-total-label" class="muted-label tabular">合計 --</span>
-        </div>
-        <div class="week-bars" id="week-bars"></div>
       </section>
 
       <!-- Today's Workout Sessions -->
@@ -253,6 +236,23 @@
           <span class="muted-label">直近7日間</span>
         </div>
         <div class="weekly-summary-grid" id="weekly-summary-grid"></div>
+      </section>
+
+      <!-- 7-Day Activity Trend Card (Moved from Summary) -->
+      <section class="apple-card">
+        <div class="card-header-row">
+          <h2 class="card-title">過去7日間の動き</h2>
+          <div class="segmented-mini" id="trend-metric-switch">
+            <button class="seg-btn active" data-metric="steps">歩数</button>
+            <button class="seg-btn" data-metric="activeCaloriesKcal">kcal</button>
+            <button class="seg-btn" data-metric="exerciseMinutes">運動</button>
+          </div>
+        </div>
+        <div class="trend-summary-line">
+          <span id="trend-avg-label" class="tabular">平均 --</span>
+          <span id="trend-total-label" class="muted-label tabular">合計 --</span>
+        </div>
+        <div class="week-bars" id="week-bars"></div>
       </section>
 
       <section class="apple-card">
@@ -556,6 +556,47 @@
     </div>
   </div>
 
+  <!-- 6.2. Sleep Detail & History Sheet -->
+  <div class="sheet-backdrop" id="sheet-sleep-detail">
+    <div class="apple-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div>
+          <span class="sheet-kicker">SLEEP HISTORY</span>
+          <h3 class="sheet-title">睡眠記録 ＆ 履歴</h3>
+        </div>
+        <button class="sheet-close" data-close-sheet>✕</button>
+      </div>
+
+      <div class="trend-summary-line">
+        <span id="sleep-week-avg" class="tabular">7日間平均 --</span>
+        <span id="sleep-week-count" class="muted-label tabular">記録 0日</span>
+      </div>
+      <div class="week-bars" id="sleep-week-bars" style="margin-bottom: 16px;"></div>
+
+      <div class="meal-list" id="sleep-history-list" style="margin-bottom: 16px;"></div>
+
+      <form id="form-manual-sleep" class="apple-form">
+        <div class="settings-section-title">睡眠を手動で記録・修正</div>
+        <label class="form-field">
+          <span>起床日</span>
+          <input type="date" id="input-sleep-date" required>
+        </label>
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>就寝時刻</span>
+            <input type="time" id="input-sleep-bed" value="23:30" required>
+          </label>
+          <label class="form-field">
+            <span>起床時刻</span>
+            <input type="time" id="input-sleep-wake" value="07:00" required>
+          </label>
+        </div>
+        <button type="submit" class="btn-apple-primary">睡眠を記録する</button>
+      </form>
+    </div>
+  </div>
+
   <!-- 6. Today's Meals Detail Sheet -->
   <div class="sheet-backdrop" id="sheet-meal-detail">
     <div class="apple-sheet">
@@ -785,7 +826,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=18"></script>
+  <script type="module" src="js/app.js?v=19"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -796,7 +837,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=18').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=19').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>

@@ -643,6 +643,37 @@ class RpgStore {
     return { record, xp, gold, isGoodDuration };
   }
 
+  saveManualSleep(dateKey, bedHHMM, wakeHHMM) {
+    if (!this.state.sleep) this.state.sleep = { activeSession: null, logs: {} };
+    if (!this.state.sleep.logs) this.state.sleep.logs = {};
+    const [bh, bm] = String(bedHHMM || '23:30').split(':').map(Number);
+    const [wh, wm] = String(wakeHHMM || '07:00').split(':').map(Number);
+    const wakeDate = new Date(`${dateKey}T00:00:00`);
+    wakeDate.setHours(wh || 0, wm || 0, 0, 0);
+    const bedDate = new Date(`${dateKey}T00:00:00`);
+    bedDate.setHours(bh || 0, bm || 0, 0, 0);
+    if (bedDate.getTime() >= wakeDate.getTime()) {
+      bedDate.setDate(bedDate.getDate() - 1);
+    }
+    const durationMinutes = Math.max(1, Math.round((wakeDate.getTime() - bedDate.getTime()) / 60000));
+    const record = {
+      date: dateKey,
+      bedTime: bedDate.getTime(),
+      wakeTime: wakeDate.getTime(),
+      durationMinutes,
+      alarmTime: wakeHHMM
+    };
+    this.state.sleep.logs[dateKey] = record;
+    this.commit();
+    return record;
+  }
+
+  deleteSleepLog(dateKey) {
+    if (!this.state.sleep?.logs?.[dateKey]) return;
+    delete this.state.sleep.logs[dateKey];
+    this.commit();
+  }
+
   getMealsForDate(dateKey = formatLocalDate()) {
     return this.state.meals?.[dateKey] || [];
   }
