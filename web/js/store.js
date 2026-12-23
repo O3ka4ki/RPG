@@ -58,6 +58,7 @@ class RpgStore {
               activeSession: parsed.sleep?.activeSession || null,
               logs: parsed.sleep?.logs || {}
             },
+            weights: parsed.weights || {},
             chatHistory: Array.isArray(parsed.chatHistory) ? parsed.chatHistory : []
           };
         }
@@ -129,6 +130,7 @@ class RpgStore {
                 activeSession: remote.sleep?.activeSession || null,
                 logs: remote.sleep?.logs || {}
               },
+              weights: remote.weights || {},
               chatHistory: Array.isArray(remote.chatHistory) ? remote.chatHistory : []
             };
             localStorage.setItem(LOCAL_KEY, JSON.stringify(this.state));
@@ -672,6 +674,59 @@ class RpgStore {
     if (!this.state.sleep?.logs?.[dateKey]) return;
     delete this.state.sleep.logs[dateKey];
     this.commit();
+  }
+
+  // --- WEIGHT TRACKING ---
+  saveWeight(kg, dateKey = formatLocalDate()) {
+    const val = Math.round(Number(kg) * 10) / 10;
+    if (!Number.isFinite(val) || val <= 0) return null;
+    if (!this.state.weights) this.state.weights = {};
+    const entry = { date: dateKey, kg: val, updatedAt: Date.now() };
+    this.state.weights[dateKey] = entry;
+    if (!this.state.aiProfile) this.state.aiProfile = createInitialState().aiProfile;
+    this.state.aiProfile.weightKg = String(val);
+    this.commit();
+    return entry;
+  }
+
+  deleteWeight(dateKey) {
+    if (!this.state.weights?.[dateKey]) return;
+    delete this.state.weights[dateKey];
+    this.commit();
+  }
+
+  getWeightStats() {
+    const map = this.state.weights || {};
+    const entries = Object.values(map)
+      .filter((e) => e && e.date && Number(e.kg) > 0)
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+    const latest = entries[0] || null;
+    const byMonth = {};
+    for (const e of entries) {
+      const ym = String(e.date).slice(0, 7);
+      if (!byMonth[ym]) byMonth[ym] = [];
+      byMonth[ym].push(Number(e.kg));
+    }
+
+    const now = new Date();
+    const months = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const vals = byMonth[ym] || [];
+      const avg = vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10 : null;
+      months.push({ ym, label: `${d.getMonth() + 1}月`, avg, count: vals.length });
+    }
+
+    const thisMonth = months[months.length - 1];
+    const prevMonth = months[months.length - 2];
+    const diffFromPrev =
+      thisMonth?.avg !== null && prevMonth?.avg !== null
+        ? Math.round((thisMonth.avg - prevMonth.avg) * 10) / 10
+        : null;
+
+    return { latest, thisMonth, prevMonth, diffFromPrev, months, entries };
   }
 
   getMealsForDate(dateKey = formatLocalDate()) {

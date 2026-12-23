@@ -135,6 +135,18 @@ export function buildUserContext(state, activityMap, calendarEvents = []) {
     ? `${Math.floor(todaySleep.durationMinutes / 60)}時間${todaySleep.durationMinutes % 60}分`
     : '未記録';
 
+  const weightEntries = Object.values(state.weights || {})
+    .filter((w) => w && w.date && Number(w.kg) > 0)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const thisYm = todayStr.slice(0, 7);
+  const thisMonthWeights = weightEntries.filter((w) => String(w.date).startsWith(thisYm)).map((w) => Number(w.kg));
+  const monthAvgKg = thisMonthWeights.length
+    ? (thisMonthWeights.reduce((a, b) => a + b, 0) / thisMonthWeights.length).toFixed(1)
+    : null;
+  const weightSummary = weightEntries.length
+    ? `最新 ${weightEntries[0].kg}kg (${weightEntries[0].date})${monthAvgKg ? ` / 今月平均 ${monthAvgKg}kg (${thisMonthWeights.length}回)` : ''}`
+    : '未記録';
+
   const activeNodes = (state.nodes || [])
     .filter((n) => n.id !== 'root_main' && (n.level || 0) < (n.maxLevel || 1))
     .slice(0, 15)
@@ -180,6 +192,7 @@ ${weekLines.join('\n')}
 - 今日の食事明細:
 ${mealLines}
 - 昨夜の睡眠時間: ${sleepSummary}
+- 体重推移: ${weightSummary}
 - 登録済み「My定番メニュー」（一致する食事報告があればこの正確な数値をそのまま使うこと）:
 ${favMealLines}
 - 今日の曜日ルーティーン (${todayRoutine?.fullDay}, day=${todayDow}): ${todayRoutine?.title} [${routineDone ? '完了済み' : '未完了'}]
@@ -219,6 +232,7 @@ ${questLines}
    [ACTION: {"type":"upgrade_node","title":"目標ノード名の一部"}]
    [ACTION: {"type":"add_node","title":"新目標名","category":"calisthenics|running|lifestyle|english|economy","maxLevel":3,"parentTitle":"親ノード名の一部","desc":"達成条件"}]
    [ACTION: {"type":"update_profile","name":"名前","heightCm":"172","weightKg":"65","bodyGoal":"目標","persona":"partner|kansai|science|spartan|gentle","customPrompt":"指示"}]
+   [ACTION: {"type":"log_weight","kg":65.2}]
    [ACTION: {"type":"add_calendar_event","summary":"予定タイトル","start":"2026-12-24T08:00:00+09:00","end":"2026-12-24T08:45:00+09:00","description":"メモ"}]
    [ACTION: {"type":"delete_calendar_event","title":"削除する予定タイトルの一部"}]
    ※dayは 0=日,1=月,2=火,3=水,4=木,5=金,6=土。カレンダー日時は必ず +09:00 付きのISO8601形式にすること。`;

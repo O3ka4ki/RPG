@@ -190,6 +190,7 @@ export function createInitialState() {
       activeSession: null, // { bedTime: number, alarmTime: "07:00" }
       logs: {}             // { "YYYY-MM-DD": { bedTime, wakeTime, durationMinutes, alarmTime } }
     },
+    weights: {},         // { "YYYY-MM-DD": { date, kg, updatedAt } }
     chatHistory: [],     // [ { role: "user"|"model", text, timestamp } ]
     rewards: [
       { id: 'r_1', name: 'お気に入りのカフェで贅沢ドリンク', icon: '☕', cost: 100, usedCount: 0 },

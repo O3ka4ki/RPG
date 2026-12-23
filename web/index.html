@@ -255,6 +255,28 @@
         <div class="week-bars" id="week-bars"></div>
       </section>
 
+      <!-- Weight Monthly Average Card (Tap to Open Detail) -->
+      <section class="apple-card clickable-card" id="weight-card-trigger" role="button" tabindex="0">
+        <div class="card-header-row">
+          <h2 class="card-title">体重（月平均）</h2>
+          <span class="muted-label" id="weight-month-count">詳細 ›</span>
+        </div>
+        <div class="calorie-balance-grid">
+          <div class="mini-metric">
+            <span class="mini-metric-label">最新</span>
+            <strong class="mini-metric-val tabular"><span id="val-weight-latest">--</span> <small>kg</small></strong>
+          </div>
+          <div class="mini-metric">
+            <span class="mini-metric-label">今月平均</span>
+            <strong class="mini-metric-val color-steps tabular"><span id="val-weight-month-avg">--</span> <small>kg</small></strong>
+          </div>
+          <div class="mini-metric">
+            <span class="mini-metric-label">先月比</span>
+            <strong class="mini-metric-val tabular" id="val-weight-diff">--</strong>
+          </div>
+        </div>
+      </section>
+
       <section class="apple-card">
         <div class="card-header-row">
           <h2 class="card-title">曜日ルーティーン</h2>
@@ -556,6 +578,39 @@
     </div>
   </div>
 
+  <!-- 6.1. Weight Monthly Trend & Log Sheet -->
+  <div class="sheet-backdrop" id="sheet-weight-detail">
+    <div class="apple-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div>
+          <span class="sheet-kicker">BODY WEIGHT</span>
+          <h3 class="sheet-title">体重 ＆ 月平均推移</h3>
+        </div>
+        <button class="sheet-close" data-close-sheet>✕</button>
+      </div>
+
+      <div class="week-bars" id="weight-month-bars" style="grid-template-columns: repeat(6, 1fr); margin-bottom: 16px;"></div>
+
+      <form id="form-weight" class="apple-form" style="margin-bottom: 16px;">
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>日付</span>
+            <input type="date" id="input-weight-date" required>
+          </label>
+          <label class="form-field">
+            <span>体重 (kg)</span>
+            <input type="number" id="input-weight-kg" step="0.1" min="20" max="200" placeholder="例: 65.2" required>
+          </label>
+        </div>
+        <button type="submit" class="btn-apple-primary">体重を記録する</button>
+      </form>
+
+      <div class="settings-section-title" style="margin-bottom: 8px;">最近の記録</div>
+      <div class="meal-list" id="weight-history-list"></div>
+    </div>
+  </div>
+
   <!-- 6.2. Sleep Detail & History Sheet -->
   <div class="sheet-backdrop" id="sheet-sleep-detail">
     <div class="apple-sheet">
@@ -826,7 +881,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20"></script>
+  <script type="module" src="js/app.js?v=21"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -837,7 +892,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=20').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=21').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>

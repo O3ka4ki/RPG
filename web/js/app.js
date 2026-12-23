@@ -834,12 +834,82 @@ function renderSleepDetail(state = store.state) {
   }
 }
 
+function renderWeightSection() {
+  const stats = store.getWeightStats();
+  const latestEl = document.getElementById('val-weight-latest');
+  const avgEl = document.getElementById('val-weight-month-avg');
+  const diffEl = document.getElementById('val-weight-diff');
+  const cntEl = document.getElementById('weight-month-count');
+
+  if (latestEl) latestEl.textContent = stats.latest ? stats.latest.kg.toFixed(1) : '--';
+  if (avgEl) avgEl.textContent = stats.thisMonth?.avg !== null ? stats.thisMonth.avg.toFixed(1) : '--';
+  if (cntEl) cntEl.textContent = stats.thisMonth?.count ? `今月${stats.thisMonth.count}回 ›` : '記録する ›';
+  if (diffEl) {
+    if (stats.diffFromPrev !== null) {
+      diffEl.textContent = `${stats.diffFromPrev >= 0 ? '+' : ''}${stats.diffFromPrev.toFixed(1)} kg`;
+      diffEl.style.color = stats.diffFromPrev <= 0 ? '#92E82A' : '#FF9F0A';
+    } else {
+      diffEl.textContent = '--';
+      diffEl.style.color = '';
+    }
+  }
+
+  // Monthly bars (6 months)
+  const barsEl = document.getElementById('weight-month-bars');
+  if (barsEl) {
+    const avgs = stats.months.map((m) => m.avg).filter((v) => v !== null);
+    const minVal = avgs.length ? Math.min(...avgs) - 2 : 50;
+    const maxVal = avgs.length ? Math.max(...avgs) + 2 : 80;
+    const span = Math.max(4, maxVal - minVal);
+
+    barsEl.innerHTML = stats.months
+      .map((m, idx) => {
+        const isCurrent = idx === stats.months.length - 1;
+        const pct = m.avg !== null ? Math.max(12, Math.min(100, Math.round(((m.avg - minVal) / span) * 100))) : 4;
+        const numLabel = m.avg !== null ? m.avg.toFixed(1) : '--';
+        return `
+          <div class="bar-col ${isCurrent ? 'is-today' : ''}" style="--bar-color: #00D7FF">
+            <span class="bar-num tabular">${numLabel}</span>
+            <div class="bar-track"><div class="bar-fill" style="height: ${pct}%;"></div></div>
+            <span class="bar-day">${m.label}</span>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  const listEl = document.getElementById('weight-history-list');
+  if (listEl) {
+    if (!stats.entries.length) {
+      listEl.innerHTML = '<p class="empty-note">体重の記録はまだありません。週2〜3回ほど記録すると正確な月平均が出ます。</p>';
+    } else {
+      listEl.innerHTML = stats.entries
+        .slice(0, 20)
+        .map(
+          (w) => `
+            <div class="row-tile">
+              <div class="row-tile-left">
+                <div>
+                  <div class="row-tile-title tabular">${w.kg.toFixed(1)} kg</div>
+                  <div class="row-tile-sub tabular">${escapeHtml(w.date)}</div>
+                </div>
+              </div>
+              <button type="button" class="meal-del-btn" data-delete-weight="${escapeHtml(w.date)}">削除</button>
+            </div>
+          `
+        )
+        .join('');
+    }
+  }
+}
+
 function renderAll(state = store.state, syncStatus = store.syncStatus) {
   renderHeader(state, syncStatus);
   renderPlayerCard(state);
   renderActivitySection(state);
   renderNutritionSection(state);
   renderSleepSection(state);
+  renderWeightSection();
   renderCalendarSection();
   renderTodayRoutine(state);
   renderStatsTab(state);
@@ -1133,6 +1203,13 @@ function setupEvents() {
     if (delSleepBtn) {
       store.deleteSleepLog(delSleepBtn.dataset.deleteSleep);
       showToast('睡眠記録を削除しました');
+      return;
+    }
+
+    const delWeightBtn = e.target.closest('[data-delete-weight]');
+    if (delWeightBtn) {
+      store.deleteWeight(delWeightBtn.dataset.deleteWeight);
+      showToast('体重記録を削除しました');
     }
   });
 
@@ -1701,6 +1778,31 @@ function setupEvents() {
     }
   };
 
+  // Weight card & form
+  document.getElementById('weight-card-trigger')?.addEventListener('click', () => {
+    haptic(10);
+    const dateInput = document.getElementById('input-weight-date');
+    const kgInput = document.getElementById('input-weight-kg');
+    if (dateInput) dateInput.value = formatLocalDate();
+    if (kgInput && !kgInput.value) {
+      const latest = store.getWeightStats().latest;
+      if (latest) kgInput.value = latest.kg;
+    }
+    renderWeightSection();
+    openSheet('sheet-weight-detail');
+  });
+
+  document.getElementById('form-weight')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const dateKey = document.getElementById('input-weight-date').value || formatLocalDate();
+    const kg = document.getElementById('input-weight-kg').value;
+    const saved = store.saveWeight(kg, dateKey);
+    if (saved) {
+      haptic(20);
+      showToast(`体重 ${saved.kg.toFixed(1)} kg を記録しました`);
+    }
+  });
+
   // Sleep card tap -> open sleep detail sheet (ignore taps on buttons/inputs inside)
   document.getElementById('sleep-card')?.addEventListener('click', (e) => {
     if (e.target.closest('button, input, label')) return;
@@ -1952,6 +2054,10 @@ async function executeAiAction(act) {
         store.updateAiProfile(patch);
       }
       return changes.length ? `プロフィール更新: ${changes.join(' / ')}` : null;
+    }
+    case 'log_weight': {
+      const saved = store.saveWeight(act.kg, act.date || formatLocalDate());
+      return saved ? `体重を記録: ${saved.kg.toFixed(1)} kg (${saved.date})` : null;
     }
     case 'add_calendar_event': {
       if (!act.summary || !act.start || !act.end) return null;
