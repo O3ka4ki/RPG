@@ -139,7 +139,7 @@ class CalendarService {
   }
 
   /**
-   * 今日〜指定日数先までの予定を取得
+   * 今日〜指定日数先までの「すべてのカレンダー」の予定をまとめて取得
    */
   async fetchUpcomingEvents(days = 7) {
     const token = await this.ensureToken();
@@ -148,40 +148,66 @@ class CalendarService {
     const end = new Date(start);
     end.setDate(end.getDate() + days);
 
+    // 1. カレンダー一覧を取得（サブカレンダーも含める）
+    const listRes = await fetch('https://www.googleapis.com/calendar/v3/users/me/calendarList', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (listRes.status === 401) {
+      this.clearToken();
+      this.notify();
+      throw new Error('Googleカレンダーの認証期限が切れました。設定から再接続してください。');
+    }
+    if (!listRes.ok) {
+      const txt = await listRes.text();
+      throw new Error(`Calendar一覧取得エラー (HTTP ${listRes.status}): ${txt.slice(0, 120)}`);
+    }
+    const listData = await listRes.json();
+    const calendars = (listData.items || []).filter(
+      (c) => !c.deleted && !String(c.id || '').includes('#holiday@group.v.calendar.google.com')
+    );
+
     const params = new URLSearchParams({
       timeMin: start.toISOString(),
       timeMax: end.toISOString(),
       singleEvents: 'true',
       orderBy: 'startTime',
-      maxResults: '50'
+      maxResults: '40'
     });
 
-    const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
-      headers: { Authorization: `Bearer ${token}` }
-    });
+    // 2. 各カレンダーの予定を並列取得して統合
+    const allLists = await Promise.all(
+      calendars.map(async (cal) => {
+        try {
+          const res = await fetch(
+            `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal.id)}/events?${params}`,
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+          if (!res.ok) return [];
+          const data = await res.json();
+          const calName = cal.primary ? 'メイン' : cal.summary || '';
+          return (data.items || []).map((ev) => ({
+            id: ev.id,
+            calendarId: cal.id,
+            calendarName: calName,
+            summary: ev.summary || '(タイトルなし)',
+            start: ev.start?.dateTime || ev.start?.date || '',
+            end: ev.end?.dateTime || ev.end?.date || '',
+            allDay: Boolean(ev.start?.date && !ev.start?.dateTime),
+            description: ev.description || '',
+            htmlLink: ev.htmlLink || ''
+          }));
+        } catch {
+          return [];
+        }
+      })
+    );
 
-    if (res.status === 401) {
-      this.clearToken();
-      this.notify();
-      throw new Error('Googleカレンダーの認証期限が切れました。もう一度「連携」を押してください。');
-    }
-    if (!res.ok) {
-      const txt = await res.text();
-      throw new Error(`Calendar取得エラー (HTTP ${res.status}): ${txt.slice(0, 120)}`);
-    }
+    const merged = allLists
+      .flat()
+      .sort((a, b) => String(a.start).localeCompare(String(b.start)));
 
-    const data = await res.json();
-    const list = (data.items || []).map((ev) => ({
-      id: ev.id,
-      summary: ev.summary || '(タイトルなし)',
-      start: ev.start?.dateTime || ev.start?.date || '',
-      end: ev.end?.dateTime || ev.end?.date || '',
-      allDay: Boolean(ev.start?.date && !ev.start?.dateTime),
-      description: ev.description || '',
-      htmlLink: ev.htmlLink || ''
-    }));
-    this.saveCachedEvents(list);
-    return list;
+    this.saveCachedEvents(merged);
+    return merged;
   }
 
   /**

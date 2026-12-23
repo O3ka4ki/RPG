@@ -193,20 +193,6 @@
         </div>
       </section>
 
-      <!-- Today's Google Calendar Schedule Card -->
-      <section class="apple-card" id="calendar-card">
-        <div class="card-header-row">
-          <h2 class="card-title">今日の予定</h2>
-          <div class="card-header-actions">
-            <button class="text-btn" id="btn-gcal-connect">Google連携</button>
-            <button class="icon-circle-btn" id="btn-gcal-refresh" title="予定を更新" style="display:none;">↻</button>
-          </div>
-        </div>
-        <div class="session-list" id="gcal-today-list">
-          <p class="empty-note">Googleカレンダーと連携すると、今日の予定をここに表示し、AIコーチが空き時間に合わせて提案＆予定登録まで行えます。</p>
-        </div>
-      </section>
-
       <!-- Today's Routine Shortcut -->
       <section class="apple-card routine-today-card">
         <div class="card-header-row">
@@ -848,7 +834,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=14"></script>
+  <script type="module" src="js/app.js?v=15"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -859,7 +845,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=14').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=15').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>

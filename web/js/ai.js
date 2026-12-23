@@ -103,12 +103,13 @@ export function buildUserContext(state, activityMap, calendarEvents = []) {
   const calLines =
     Array.isArray(calendarEvents) && calendarEvents.length
       ? calendarEvents
-          .slice(0, 20)
+          .slice(0, 30)
           .map((ev) => {
-            if (ev.allDay) return `  - ${ev.start} [終日] ${ev.summary}`;
+            const tag = ev.calendarName ? `[${ev.calendarName}] ` : '';
+            if (ev.allDay) return `  - ${ev.start} [終日] ${tag}${ev.summary}`;
             const s = ev.start ? ev.start.slice(0, 16).replace('T', ' ') : '';
             const e = ev.end ? ev.end.slice(11, 16) : '';
-            return `  - ${s}〜${e} ${ev.summary}`;
+            return `  - ${s}〜${e} ${tag}${ev.summary}`;
           })
           .join('\n')
       : '  - 未連携または予定なし';

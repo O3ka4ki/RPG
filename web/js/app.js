@@ -758,9 +758,6 @@ function renderAiMemoryList(state = store.state) {
 
 function renderCalendarSection() {
   const status = calendarService.getStatus();
-  const connectBtn = document.getElementById('btn-gcal-connect');
-  const refreshBtn = document.getElementById('btn-gcal-refresh');
-  const listEl = document.getElementById('gcal-today-list');
   const statusLabel = document.getElementById('label-gcal-status');
   const bioLabel = document.getElementById('label-biometric-status');
 
@@ -769,46 +766,9 @@ function renderCalendarSection() {
   }
   if (statusLabel) {
     statusLabel.textContent = status.connected
-      ? `Googleカレンダー連携: 接続中 (${status.email || 'Google'})`
+      ? `Googleカレンダー連携: 接続中 (${status.email || 'Google'} / ${calendarService.events.length}件取得)`
       : 'Googleカレンダー連携: 未連携（タップで接続）';
   }
-  if (connectBtn) {
-    connectBtn.textContent = status.connected ? '再接続' : 'Google連携';
-  }
-  if (refreshBtn) {
-    refreshBtn.style.display = status.connected ? 'inline-flex' : 'none';
-  }
-
-  if (!listEl) return;
-  if (!status.connected && !status.hasCache) {
-    listEl.innerHTML =
-      '<p class="empty-note">Googleカレンダーと連携すると、今日の予定をここに表示し、AIコーチが空き時間に合わせて提案＆予定登録まで行えます。</p>';
-    return;
-  }
-
-  const todayEvents = calendarService.getTodayEvents();
-  if (!todayEvents.length) {
-    listEl.innerHTML = '<p class="empty-note">今日の予定はありません（フリー時間たっぷり！）</p>';
-    return;
-  }
-
-  listEl.innerHTML = todayEvents
-    .map((ev) => {
-      const timeLabel = ev.allDay
-        ? '終日'
-        : `${String(ev.start).slice(11, 16)} 〜 ${String(ev.end).slice(11, 16)}`;
-      return `
-        <div class="row-tile">
-          <div class="row-tile-left">
-            <div>
-              <div class="row-tile-title">${escapeHtml(ev.summary)}</div>
-              <div class="row-tile-sub tabular">${escapeHtml(timeLabel)}</div>
-            </div>
-          </div>
-        </div>
-      `;
-    })
-    .join('');
 }
 
 function renderAll(state = store.state, syncStatus = store.syncStatus) {
@@ -1633,16 +1593,6 @@ function setupEvents() {
     }
   };
 
-  document.getElementById('btn-gcal-connect').addEventListener('click', connectGoogleCalendar);
-  document.getElementById('btn-gcal-refresh').addEventListener('click', async () => {
-    try {
-      await calendarService.fetchUpcomingEvents(7);
-      renderCalendarSection();
-      showToast('Googleカレンダーの予定を更新しました');
-    } catch (err) {
-      showToast(err.message);
-    }
-  });
   document.getElementById('btn-gcal-settings-row').addEventListener('click', async () => {
     if (calendarService.getStatus().connected) {
       if (confirm('Googleカレンダーの連携を解除しますか？（キャンセルで再接続）')) {
