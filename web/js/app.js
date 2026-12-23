@@ -1723,12 +1723,37 @@ function setupEvents() {
     showToast(`睡眠記録を保存しました (${h}時間${String(m).padStart(2, '0')}分)`);
   });
 
+  const ALARM_ENABLED_KEY = 'rpg_alarm_enabled_v1';
+  let alarmEnabled = localStorage.getItem(ALARM_ENABLED_KEY) !== '0';
+
+  const syncAlarmToggleUi = () => {
+    const btn = document.getElementById('btn-alarm-toggle');
+    const picker = document.getElementById('sleep-alarm-picker');
+    const timeInput = document.getElementById('input-alarm-time');
+    if (btn) {
+      btn.classList.toggle('active', alarmEnabled);
+      btn.setAttribute('aria-pressed', alarmEnabled ? 'true' : 'false');
+      btn.textContent = alarmEnabled ? '目覚まし ON' : '目覚まし OFF';
+    }
+    if (picker) picker.classList.toggle('is-off', !alarmEnabled);
+    if (timeInput) timeInput.disabled = !alarmEnabled;
+  };
+  syncAlarmToggleUi();
+
+  document.getElementById('btn-alarm-toggle')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    alarmEnabled = !alarmEnabled;
+    localStorage.setItem(ALARM_ENABLED_KEY, alarmEnabled ? '1' : '0');
+    haptic(10);
+    syncAlarmToggleUi();
+  });
+
   document.getElementById('btn-sleep-start').addEventListener('click', () => {
-    const alarmTime = document.getElementById('input-alarm-time').value || '07:00';
-    sleepAlarm.ensureAudioCtx();
+    const alarmTime = alarmEnabled ? (document.getElementById('input-alarm-time').value || '07:00') : '';
+    if (alarmTime) sleepAlarm.ensureAudioCtx();
     store.startSleep(alarmTime);
     haptic(20);
-    showToast(`おやすみなさい！目覚ましを ${alarmTime} にセットしました`);
+    showToast(alarmTime ? `おやすみなさい（目覚まし ${alarmTime}）` : 'おやすみなさい（目覚まし OFF・時間計測のみ）');
     openStandbyClock();
   });
 

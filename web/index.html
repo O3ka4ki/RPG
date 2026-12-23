@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/style.css?v=18">
+  <link rel="stylesheet" href="css/style.css?v=20">
 </head>
 <body>
 
@@ -147,10 +147,10 @@
 
         <div id="sleep-idle-view">
           <div class="sleep-controls-row">
-            <label class="sleep-alarm-picker">
-              <span>目覚まし</span>
+            <div class="sleep-alarm-picker" id="sleep-alarm-picker">
+              <button type="button" class="alarm-toggle-pill active" id="btn-alarm-toggle" aria-pressed="true">目覚まし ON</button>
               <input type="time" id="input-alarm-time" value="07:00">
-            </label>
+            </div>
             <button type="button" class="btn-sleep-start" id="btn-sleep-start">おやすみ開始</button>
           </div>
         </div>
@@ -826,7 +826,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=19"></script>
+  <script type="module" src="js/app.js?v=20"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -837,7 +837,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=19').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=20').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>

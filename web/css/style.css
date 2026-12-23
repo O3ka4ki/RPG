@@ -2347,3 +2347,24 @@ html, body {
 .gemini-tab-shell .gemini-composer-dock {
   padding-bottom: 10px;
 }
+
+/* Alarm ON/OFF Toggle Pill */
+.alarm-toggle-pill {
+  border: none;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: var(--bg-surface-3);
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.alarm-toggle-pill.active {
+  background: rgba(146, 232, 42, 0.18);
+  color: var(--c-ex);
+}
+.sleep-alarm-picker.is-off input[type="time"] {
+  opacity: 0.35;
+  pointer-events: none;
+}
