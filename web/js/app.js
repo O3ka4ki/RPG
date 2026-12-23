@@ -21,6 +21,7 @@ import {
   disableBiometric
 } from './biometric.js';
 import { calendarService } from './calendar.js';
+import { sleepAlarm } from './sleep.js';
 
 const WEEKDAY_SHORT = ['日', '月', '火', '水', '木', '金', '土'];
 const TAB_TITLES = {
@@ -475,6 +476,9 @@ function renderNutritionSection(state) {
   document.getElementById('val-f').textContent = totals.fat;
   document.getElementById('val-c').textContent = totals.carbs;
 
+  const countPill = document.getElementById('meal-count-pill');
+  if (countPill) countPill.textContent = `${meals.length}件 ›`;
+
   const listEl = document.getElementById('meal-list');
   if (!meals.length) {
     listEl.innerHTML = '<p class="empty-note">まだ今日の食事記録はありません。「ご飯を撮って記録」で写真から自動計算できます。</p>';
@@ -771,11 +775,52 @@ function renderCalendarSection() {
   }
 }
 
+function renderSleepSection(state = store.state) {
+  const sleep = state.sleep || { activeSession: null, logs: {} };
+  const todayKey = formatLocalDate();
+  const lastLog = sleep.logs?.[todayKey] || Object.values(sleep.logs || {}).sort((a, b) => (b.wakeTime || 0) - (a.wakeTime || 0))[0];
+
+  const lastLabel = document.getElementById('sleep-last-duration');
+  if (lastLabel) {
+    if (lastLog && lastLog.durationMinutes) {
+      const h = Math.floor(lastLog.durationMinutes / 60);
+      const m = lastLog.durationMinutes % 60;
+      lastLabel.textContent = `直近: ${h}時間${String(m).padStart(2, '0')}分`;
+    } else {
+      lastLabel.textContent = '直近: 未記録';
+    }
+  }
+
+  const idleView = document.getElementById('sleep-idle-view');
+  const activeView = document.getElementById('sleep-active-view');
+  const active = sleep.activeSession;
+  if (!idleView || !activeView) return;
+
+  if (active) {
+    idleView.style.display = 'none';
+    activeView.style.display = 'block';
+    const bed = new Date(active.bedTime);
+    const bedStr = `${String(bed.getHours()).padStart(2, '0')}:${String(bed.getMinutes()).padStart(2, '0')}`;
+    const metaEl = document.getElementById('sleep-active-meta');
+    if (metaEl) {
+      metaEl.textContent = `就寝 ${bedStr} ・ 目覚まし ${active.alarmTime || 'OFF'}`;
+    }
+    const badgeEl = document.getElementById('sleep-status-badge');
+    if (badgeEl) {
+      badgeEl.textContent = sleepAlarm.isRinging ? '🔔 目覚ましが鳴っています！' : 'おやすみ計測中';
+    }
+  } else {
+    idleView.style.display = 'block';
+    activeView.style.display = 'none';
+  }
+}
+
 function renderAll(state = store.state, syncStatus = store.syncStatus) {
   renderHeader(state, syncStatus);
   renderPlayerCard(state);
   renderActivitySection(state);
   renderNutritionSection(state);
+  renderSleepSection(state);
   renderCalendarSection();
   renderTodayRoutine(state);
   renderStatsTab(state);
@@ -1250,6 +1295,12 @@ function setupEvents() {
     openSheet('sheet-meal');
   };
   openMealSheetRef = openMealSheet;
+  document.getElementById('nutrition-card-trigger').addEventListener('click', () => {
+    haptic(10);
+    renderNutritionSection(store.state);
+    openSheet('sheet-meal-detail');
+  });
+
   document.getElementById('btn-open-meal-sheet').addEventListener('click', () => openMealSheet(null));
   document.getElementById('btn-add-meal-inline').addEventListener('click', () => openMealSheet(null));
 
@@ -1578,6 +1629,100 @@ function setupEvents() {
     haptic(10);
     submitAiPrompt(chip.dataset.prompt);
   });
+  // ========================================================================
+  // SLEEP TRACKING & ALARM STANDBY CLOCK
+  // ========================================================================
+  let standbyClockTimer = null;
+  const standbyModal = document.getElementById('sleep-standby-modal');
+
+  const updateStandbyDisplay = () => {
+    const now = new Date();
+    const clockEl = document.getElementById('standby-clock');
+    if (clockEl) {
+      clockEl.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    }
+    const active = store.state.sleep?.activeSession;
+    const alarmEl = document.getElementById('standby-alarm-label');
+    const elapsedEl = document.getElementById('standby-elapsed');
+    if (active) {
+      if (alarmEl) {
+        alarmEl.textContent = sleepAlarm.isRinging
+          ? '🔔 おはようございます！目覚まし時刻です'
+          : `目覚まし ${active.alarmTime || 'OFF'}`;
+      }
+      if (elapsedEl) {
+        const mins = Math.max(0, Math.floor((Date.now() - active.bedTime) / 60000));
+        elapsedEl.textContent = `睡眠経過 ${Math.floor(mins / 60)}時間${String(mins % 60).padStart(2, '0')}分`;
+      }
+    }
+  };
+
+  const openStandbyClock = () => {
+    if (!standbyModal) return;
+    standbyModal.style.display = 'flex';
+    sleepAlarm.acquireWakeLock();
+    updateStandbyDisplay();
+    if (standbyClockTimer) clearInterval(standbyClockTimer);
+    standbyClockTimer = setInterval(updateStandbyDisplay, 1000);
+  };
+
+  const closeStandbyClock = () => {
+    if (standbyModal) standbyModal.style.display = 'none';
+    if (standbyClockTimer) {
+      clearInterval(standbyClockTimer);
+      standbyClockTimer = null;
+    }
+    sleepAlarm.releaseWakeLock();
+  };
+
+  const handleWakeUp = () => {
+    sleepAlarm.stopRinging();
+    closeStandbyClock();
+    const res = store.wakeUpAndRecord();
+    if (res) {
+      haptic(35);
+      const h = Math.floor(res.record.durationMinutes / 60);
+      const m = res.record.durationMinutes % 60;
+      showToast(`☀️ おはよう！睡眠 ${h}時間${String(m).padStart(2, '0')}分 を記録 (+${res.xp} XP / +${res.gold} G)`);
+    }
+  };
+
+  document.getElementById('btn-sleep-start').addEventListener('click', () => {
+    const alarmTime = document.getElementById('input-alarm-time').value || '07:00';
+    sleepAlarm.ensureAudioCtx();
+    store.startSleep(alarmTime);
+    haptic(20);
+    showToast(`おやすみなさい！目覚ましを ${alarmTime} にセットしました`);
+    openStandbyClock();
+  });
+
+  document.getElementById('btn-sleep-cancel').addEventListener('click', () => {
+    if (confirm('おやすみ計測をキャンセルしますか？')) {
+      sleepAlarm.stopRinging();
+      closeStandbyClock();
+      store.cancelSleep();
+      showToast('おやすみ計測をキャンセルしました');
+    }
+  });
+
+  document.getElementById('btn-sleep-wake').addEventListener('click', handleWakeUp);
+  document.getElementById('btn-standby-wake').addEventListener('click', handleWakeUp);
+  document.getElementById('btn-open-standby').addEventListener('click', openStandbyClock);
+  document.getElementById('btn-standby-close').addEventListener('click', closeStandbyClock);
+  document.getElementById('btn-alarm-test').addEventListener('click', () => {
+    sleepAlarm.playChimeOnce();
+    showToast('目覚まし音をテスト再生しました');
+  });
+
+  sleepAlarm.onRingCallback = () => {
+    renderSleepSection(store.state);
+    updateStandbyDisplay();
+    if (store.state.sleep?.activeSession) {
+      openStandbyClock();
+    }
+  };
+  sleepAlarm.startMonitoring(() => store.state.sleep?.activeSession || null);
+
   // ========================================================================
   // BIOMETRIC LOCK & GOOGLE CALENDAR CONTROLS
   // ========================================================================

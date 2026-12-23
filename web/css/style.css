@@ -2155,3 +2155,140 @@ html, body {
   color: var(--text-secondary);
   line-height: 1.5;
 }
+
+/* Clickable Nutrition Card & Sleep / Standby Clock */
+.clickable-card {
+  cursor: pointer;
+  transition: background 0.16s ease, transform 0.12s ease;
+}
+.clickable-card:active {
+  transform: scale(0.985);
+  background: var(--bg-surface-2);
+}
+
+.sleep-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sleep-alarm-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1;
+  background: var(--bg-surface-2);
+  border-radius: 14px;
+  padding: 10px 14px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.sleep-alarm-picker input[type="time"] {
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-size: 1.05rem;
+  font-weight: 800;
+  font-family: inherit;
+  outline: none;
+}
+
+.btn-sleep-start {
+  border: none;
+  background: linear-gradient(135deg, #5e5ce6, #bf5af2);
+  color: #fff;
+  border-radius: 14px;
+  padding: 13px 18px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-sleep-start:active { transform: scale(0.97); }
+
+.btn-sleep-wake {
+  border: none;
+  background: linear-gradient(135deg, #ffd60a, #ff9f0a);
+  color: #000;
+  border-radius: 14px;
+  padding: 12px 16px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.btn-sleep-wake:active { transform: scale(0.97); }
+
+.sleep-active-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.sleep-status-badge {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #bf5af2;
+  background: rgba(191, 90, 242, 0.16);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.sleep-active-meta {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-top: 6px;
+}
+
+/* Apple StandBy Style Night Clock */
+.standby-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  background: #000000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 24px;
+}
+
+.standby-inner {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+}
+
+.standby-alarm-label {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #ff9f0a;
+  letter-spacing: 0.04em;
+}
+
+.standby-clock {
+  font-size: 4.8rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: #f5f5f7;
+  line-height: 1;
+}
+
+.standby-elapsed {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.standby-actions {
+  width: 100%;
+  margin-top: 28px;
+}

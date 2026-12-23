@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/style.css?v=14">
+  <link rel="stylesheet" href="css/style.css?v=16">
 </head>
 <body>
 
@@ -160,13 +160,12 @@
         </button>
       </section>
 
-      <!-- Today's Nutrition & Calorie Balance Card -->
-      <section class="apple-card nutrition-card">
+      <!-- Today's Nutrition & Calorie Balance Card (Slim, Tap to Open Detail) -->
+      <section class="apple-card nutrition-card clickable-card" id="nutrition-card-trigger" role="button" tabindex="0">
         <div class="card-header-row">
           <h2 class="card-title">食事 ＆ カロリー収支</h2>
           <div class="card-header-actions">
-            <button class="text-btn" id="btn-open-fav-manager">My定番</button>
-            <button class="text-btn" id="btn-add-meal-inline">＋ 記録</button>
+            <span class="muted-label" id="meal-count-pill">0件 ›</span>
           </div>
         </div>
         <div class="calorie-balance-grid">
@@ -183,13 +182,44 @@
             <strong class="mini-metric-val tabular" id="val-balance-kcal">--</strong>
           </div>
         </div>
-        <div class="pfc-row">
+        <div class="pfc-row" style="margin-bottom: 0;">
           <div class="pfc-chip"><span class="pfc-dot dot-p"></span>P <strong class="tabular" id="val-p">0</strong>g</div>
           <div class="pfc-chip"><span class="pfc-dot dot-f"></span>F <strong class="tabular" id="val-f">0</strong>g</div>
           <div class="pfc-chip"><span class="pfc-dot dot-c"></span>C <strong class="tabular" id="val-c">0</strong>g</div>
         </div>
-        <div class="meal-list" id="meal-list">
-          <p class="empty-note">まだ今日の食事記録はありません。「ご飯を撮って記録」で写真から自動計算できます。</p>
+      </section>
+
+      <!-- Sleep Time & Alarm Card -->
+      <section class="apple-card sleep-card" id="sleep-card">
+        <div class="card-header-row">
+          <h2 class="card-title">睡眠 ＆ 目覚まし</h2>
+          <span class="muted-label tabular" id="sleep-last-duration">昨夜: 未記録</span>
+        </div>
+
+        <!-- Idle State (Before Sleep) -->
+        <div id="sleep-idle-view">
+          <div class="sleep-controls-row">
+            <label class="sleep-alarm-picker">
+              <span>目覚まし</span>
+              <input type="time" id="input-alarm-time" value="07:00">
+            </label>
+            <button type="button" class="btn-sleep-start" id="btn-sleep-start">おやすみ開始</button>
+          </div>
+        </div>
+
+        <!-- Active State (Sleeping) -->
+        <div id="sleep-active-view" style="display: none;">
+          <div class="sleep-active-info">
+            <div>
+              <div class="sleep-status-badge" id="sleep-status-badge">おやすみ計測中</div>
+              <div class="sleep-active-meta tabular" id="sleep-active-meta">就寝 --:-- ・ 目覚まし --:--</div>
+            </div>
+            <button type="button" class="text-btn" id="btn-open-standby">ナイト時計</button>
+          </div>
+          <div class="sheet-sub-actions" style="margin-top: 12px;">
+            <button type="button" class="btn-apple-secondary" id="btn-sleep-cancel">キャンセル</button>
+            <button type="button" class="btn-sleep-wake" id="btn-sleep-wake">起きた！（記録）</button>
+          </div>
         </div>
       </section>
 
@@ -577,6 +607,43 @@
     </div>
   </div>
 
+  <!-- 6.5. Today's Meals Detail Sheet -->
+  <div class="sheet-backdrop" id="sheet-meal-detail">
+    <div class="apple-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div>
+          <span class="sheet-kicker">TODAY'S NUTRITION</span>
+          <h3 class="sheet-title">今日の食事一覧</h3>
+        </div>
+        <button class="sheet-close" data-close-sheet>✕</button>
+      </div>
+      <div class="sheet-sub-actions" style="margin-bottom: 14px;">
+        <button type="button" class="btn-apple-primary" id="btn-add-meal-inline">＋ 食事を記録</button>
+        <button type="button" class="btn-apple-secondary" id="btn-open-fav-manager">My定番メニュー</button>
+      </div>
+      <div class="meal-list" id="meal-list">
+        <p class="empty-note">まだ今日の食事記録はありません。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sleep Standby Night Clock Overlay -->
+  <div class="standby-overlay" id="sleep-standby-modal" style="display: none;">
+    <div class="standby-inner">
+      <div class="standby-alarm-label" id="standby-alarm-label">目覚まし 07:00</div>
+      <div class="standby-clock tabular" id="standby-clock">00:00</div>
+      <div class="standby-elapsed tabular" id="standby-elapsed">睡眠経過 0時間00分</div>
+      <div class="standby-actions">
+        <button type="button" class="btn-sleep-wake" id="btn-standby-wake" style="width:100%; padding:16px; font-size:1.05rem;">☀️ 起きた！（記録して終了）</button>
+        <div class="sheet-sub-actions" style="width:100%; margin-top:10px;">
+          <button type="button" class="btn-apple-secondary" id="btn-alarm-test">音テスト</button>
+          <button type="button" class="btn-apple-secondary" id="btn-standby-close">通常画面へ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 7. Meal Camera & Nutrition Sheet -->
   <div class="sheet-backdrop" id="sheet-meal">
     <div class="apple-sheet">
@@ -834,7 +901,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=15"></script>
+  <script type="module" src="js/app.js?v=16"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -845,7 +912,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=15').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=16').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>

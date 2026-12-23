@@ -54,6 +54,10 @@ class RpgStore {
             claimedActivity: parsed.claimedActivity || {},
             meals: parsed.meals || {},
             favoriteMeals: Array.isArray(parsed.favoriteMeals) ? parsed.favoriteMeals : [],
+            sleep: {
+              activeSession: parsed.sleep?.activeSession || null,
+              logs: parsed.sleep?.logs || {}
+            },
             chatHistory: Array.isArray(parsed.chatHistory) ? parsed.chatHistory : []
           };
         }
@@ -121,6 +125,10 @@ class RpgStore {
               claimedActivity: remote.claimedActivity || {},
               meals: remote.meals || {},
               favoriteMeals: Array.isArray(remote.favoriteMeals) ? remote.favoriteMeals : [],
+              sleep: {
+                activeSession: remote.sleep?.activeSession || null,
+                logs: remote.sleep?.logs || {}
+              },
               chatHistory: Array.isArray(remote.chatHistory) ? remote.chatHistory : []
             };
             localStorage.setItem(LOCAL_KEY, JSON.stringify(this.state));
@@ -589,6 +597,50 @@ class RpgStore {
     if (!Array.isArray(this.state.favoriteMeals)) return;
     this.state.favoriteMeals = this.state.favoriteMeals.filter((f) => f.id !== favId);
     this.commit();
+  }
+
+  // --- SLEEP TRACKING ---
+  startSleep(alarmTime = '07:00') {
+    if (!this.state.sleep) this.state.sleep = { activeSession: null, logs: {} };
+    this.state.sleep.activeSession = {
+      bedTime: Date.now(),
+      alarmTime: alarmTime || ''
+    };
+    this.commit();
+    return this.state.sleep.activeSession;
+  }
+
+  cancelSleep() {
+    if (!this.state.sleep) return;
+    this.state.sleep.activeSession = null;
+    this.commit();
+  }
+
+  wakeUpAndRecord() {
+    const active = this.state.sleep?.activeSession;
+    if (!active) return null;
+    const wakeTime = Date.now();
+    const durationMinutes = Math.max(1, Math.round((wakeTime - active.bedTime) / 60000));
+    const dateKey = formatLocalDate(new Date(wakeTime));
+    if (!this.state.sleep.logs) this.state.sleep.logs = {};
+    const record = {
+      date: dateKey,
+      bedTime: active.bedTime,
+      wakeTime,
+      durationMinutes,
+      alarmTime: active.alarmTime || ''
+    };
+    this.state.sleep.logs[dateKey] = record;
+    this.state.sleep.activeSession = null;
+
+    // 睡眠記録XP（6.5h〜9hなら適正睡眠ボーナス）
+    const isGoodDuration = durationMinutes >= 390 && durationMinutes <= 540;
+    const xp = isGoodDuration ? 45 : 30;
+    const gold = isGoodDuration ? 25 : 15;
+    this.gainXPAndGold(xp, gold);
+    this.touchStreak();
+    this.commit();
+    return { record, xp, gold, isGoodDuration };
   }
 
   getMealsForDate(dateKey = formatLocalDate()) {

@@ -1,10 +1,11 @@
-const CACHE_NAME = 'rpg-status-v15';
+const CACHE_NAME = 'rpg-status-v16';
 const ASSETS = [
   './',
   './index.html',
   './css/style.css',
   './js/app.js',
   './js/ai.js',
+  './js/sleep.js',
   './js/biometric.js',
   './js/calendar.js',
   './js/activity.js',

@@ -129,6 +129,12 @@ export function buildUserContext(state, activityMap, calendarEvents = []) {
     ? state.quests.map((q) => `  - [${q.difficulty}] ${q.title}`).join('\n')
     : '  - なし';
 
+  const sleepLogs = state.sleep?.logs || {};
+  const todaySleep = sleepLogs[todayStr];
+  const sleepSummary = todaySleep
+    ? `${Math.floor(todaySleep.durationMinutes / 60)}時間${todaySleep.durationMinutes % 60}分`
+    : '未記録';
+
   const activeNodes = (state.nodes || [])
     .filter((n) => n.id !== 'root_main' && (n.level || 0) < (n.maxLevel || 1))
     .slice(0, 15)
@@ -173,6 +179,7 @@ ${weekLines.join('\n')}
   カロリー収支(摂取 - 総消費): ${mealTotal.cal - Math.round(todayAct.totalCaloriesKcal || 0)}kcal
 - 今日の食事明細:
 ${mealLines}
+- 昨夜の睡眠時間: ${sleepSummary}
 - 登録済み「My定番メニュー」（一致する食事報告があればこの正確な数値をそのまま使うこと）:
 ${favMealLines}
 - 今日の曜日ルーティーン (${todayRoutine?.fullDay}, day=${todayDow}): ${todayRoutine?.title} [${routineDone ? '完了済み' : '未完了'}]
