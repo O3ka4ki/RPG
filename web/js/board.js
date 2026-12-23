@@ -246,7 +246,7 @@ export class DestinyBoardController {
       el.style.top = `${node.y}px`;
       el.style.setProperty('--node-accent', catColor);
 
-      const badgeText = cur >= max ? 'MAX' : cur > 0 ? `${cur}/${max}` : node.icon || '⭐';
+      const badgeText = cur >= max ? '完了' : cur > 0 ? `${cur}/${max}` : `${cur}/${max}`;
 
       el.innerHTML = `
         <div class="node-ring">

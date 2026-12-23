@@ -3,27 +3,27 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>RPG Status</title>
+  <title>Fitness</title>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/style.css?v=16">
+  <link rel="stylesheet" href="css/style.css?v=17">
 </head>
 <body>
 
-  <!-- Biometric Lock Screen (Face ID / Android Face & Fingerprint) -->
+  <!-- Biometric Lock Screen (Face / Fingerprint) -->
   <div class="biometric-lock" id="biometric-lock-screen" style="display: none;">
     <div class="biometric-lock-inner">
       <div class="biometric-icon-ring">
-        <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
           <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/>
           <path d="M9 10v1M15 10v1M12 10v3h-1M9 15c1.5 1.2 4.5 1.2 6 0"/>
         </svg>
       </div>
-      <h2>RPG Status</h2>
+      <h2>Fitness</h2>
       <p id="biometric-lock-msg">顔認証または指紋認証でロック解除してください</p>
-      <button class="btn-apple-primary" id="btn-biometric-unlock" style="max-width:260px;">顔認証 / 指紋でロック解除</button>
+      <button class="btn-apple-primary" id="btn-biometric-unlock" style="max-width:260px;">ロック解除</button>
     </div>
   </div>
 
@@ -37,48 +37,36 @@
       <h1 class="header-title" id="header-title">サマリー</h1>
     </div>
     <div class="header-right">
-      <button class="ai-header-btn" id="btn-open-ai-header" title="専属AIコーチを開く">✨ AI</button>
-      <button class="sync-chip" id="btn-sync-chip" title="クラウド同期ステータス">
+      <button class="sync-chip" id="btn-sync-chip" title="クラウド同期">
         <span class="sync-dot" id="sync-dot"></span>
         <span id="sync-label">同期中</span>
       </button>
-      <button class="avatar-pill" id="btn-profile-edit" title="プロフィール編集">
-        <span class="avatar-lv" id="header-lv">Lv.1</span>
+      <button class="header-icon-btn" id="btn-open-ai-header" title="Gemini コーチ">
+        <svg viewBox="0 0 24 24" width="20" height="20">
+          <defs>
+            <linearGradient id="topGemGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#4285F4"/>
+              <stop offset="50%" stop-color="#9B72CB"/>
+              <stop offset="100%" stop-color="#D96570"/>
+            </linearGradient>
+          </defs>
+          <path fill="url(#topGemGrad)" d="M12 2C12.4 7.2 16.8 11.6 22 12C16.8 12.4 12.4 16.8 12 22C11.6 16.8 7.2 12.4 2 12C7.2 11.6 11.6 7.2 12 2Z"/>
+        </svg>
+      </button>
+      <button class="header-icon-btn" id="btn-open-settings" title="設定">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
       </button>
     </div>
   </header>
 
   <!-- =========================================================
-       TAB 1: TODAY / SUMMARY (Apple Fitness Style)
+       TAB 1: SUMMARY (Apple Fitness Style)
        ========================================================= -->
   <main class="tab-view active" id="view-today">
     <div class="page-stack">
-
-      <!-- Player RPG Mini Card -->
-      <section class="apple-card player-card">
-        <div class="player-top-row">
-          <div>
-            <div class="player-name-line">
-              <span class="player-name" id="player-name">Adventurer</span>
-              <span class="rank-badge" id="today-rank-badge">RANK --</span>
-            </div>
-            <div class="player-title-sub" id="player-title-sub">ハーフマラソン冒険者</div>
-          </div>
-          <div class="player-currencies">
-            <div class="currency-pill streak-pill" id="streak-pill">🔥 <strong id="player-streak">0</strong>日</div>
-            <div class="currency-pill gold-pill">🪙 <strong id="player-gold">0</strong></div>
-          </div>
-        </div>
-        <div class="xp-row">
-          <div class="xp-meta">
-            <span id="player-level-label">Level 1</span>
-            <span class="tabular" id="player-xp-label">0 / 150 XP</span>
-          </div>
-          <div class="xp-track">
-            <div class="xp-fill" id="player-xp-fill" style="width: 0%;"></div>
-          </div>
-        </div>
-      </section>
 
       <!-- Apple Fitness 3-Ring Activity Card -->
       <section class="apple-card rings-card">
@@ -86,20 +74,19 @@
           <h2 class="card-title">アクティビティ</h2>
           <div class="card-header-actions">
             <button class="text-btn" id="btn-edit-goals">目標編集</button>
-            <button class="icon-circle-btn" id="btn-refresh-activity" title="最新データを再取得">↻</button>
+            <button class="icon-circle-btn" id="btn-refresh-activity" title="最新データを再取得">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            </button>
           </div>
         </div>
 
         <div class="rings-layout">
           <div class="rings-svg-wrap">
             <svg viewBox="0 0 180 180" class="rings-svg" id="activity-rings-svg">
-              <!-- Outer: Move (Active Calories) r=74 -->
               <circle cx="90" cy="90" r="74" class="ring-bg ring-move-bg"/>
               <circle cx="90" cy="90" r="74" class="ring-fg ring-move" id="ring-move" stroke-dasharray="464.96" stroke-dashoffset="464.96"/>
-              <!-- Middle: Exercise (Minutes) r=55 -->
               <circle cx="90" cy="90" r="55" class="ring-bg ring-ex-bg"/>
               <circle cx="90" cy="90" r="55" class="ring-fg ring-ex" id="ring-ex" stroke-dasharray="345.58" stroke-dashoffset="345.58"/>
-              <!-- Inner: Steps r=36 -->
               <circle cx="90" cy="90" r="36" class="ring-bg ring-steps-bg"/>
               <circle cx="90" cy="90" r="36" class="ring-fg ring-steps" id="ring-steps" stroke-dasharray="226.19" stroke-dashoffset="226.19"/>
             </svg>
@@ -131,31 +118,35 @@
             <strong class="mini-metric-val tabular"><span id="val-total-kcal">0</span> <small>kcal</small></strong>
           </div>
           <div class="mini-metric">
-            <span class="mini-metric-label">本日の活動XP</span>
-            <strong class="mini-metric-val color-gold tabular">+<span id="val-activity-xp">0</span> <small>XP</small></strong>
+            <span class="mini-metric-label">連続活動</span>
+            <strong class="mini-metric-val color-ex tabular"><span id="player-streak">0</span> <small>日</small></strong>
           </div>
         </div>
 
         <div class="card-footnote">
           <span id="activity-last-sync">Health Connect 同期待機中</span>
-          <span id="condition-pill" class="condition-pill">コンディション判定中</span>
+          <span id="condition-pill" class="condition-pill">確認中</span>
         </div>
       </section>
 
-      <!-- AI & Meal Quick Action Row -->
+      <!-- Quick Action Row (No Emojis, Clean SVG) -->
       <section class="quick-ai-row">
-        <button class="quick-action-btn quick-meal-btn" id="btn-open-meal-sheet">
-          <span class="quick-action-icon">📸</span>
+        <button class="quick-action-btn" id="btn-open-meal-sheet">
+          <span class="quick-svg-box">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </span>
           <div>
-            <div class="quick-action-title">ご飯を撮って記録</div>
-            <div class="quick-action-sub">AIがkcal・PFCを自動推定</div>
+            <div class="quick-action-title">食事を記録</div>
+            <div class="quick-action-sub">写真・成分表から自動計算</div>
           </div>
         </button>
         <button class="quick-action-btn quick-coach-btn" id="btn-open-ai-summary">
-          <span class="quick-action-icon">✨</span>
+          <span class="quick-svg-box">
+            <svg viewBox="0 0 24 24" width="20" height="20"><path fill="#A8C7FA" d="M12 2C12.4 7.2 16.8 11.6 22 12C16.8 12.4 12.4 16.8 12 22C11.6 16.8 7.2 12.4 2 12C7.2 11.6 11.6 7.2 12 2Z"/></svg>
+          </span>
           <div>
-            <div class="quick-action-title">AIコーチに相談</div>
-            <div class="quick-action-sub">歩数・運動を踏まえて提案</div>
+            <div class="quick-action-title">Gemini コーチ</div>
+            <div class="quick-action-sub">運動・食事・予定を相談</div>
           </div>
         </button>
       </section>
@@ -193,10 +184,9 @@
       <section class="apple-card sleep-card" id="sleep-card">
         <div class="card-header-row">
           <h2 class="card-title">睡眠 ＆ 目覚まし</h2>
-          <span class="muted-label tabular" id="sleep-last-duration">昨夜: 未記録</span>
+          <span class="muted-label tabular" id="sleep-last-duration">直近: 未記録</span>
         </div>
 
-        <!-- Idle State (Before Sleep) -->
         <div id="sleep-idle-view">
           <div class="sleep-controls-row">
             <label class="sleep-alarm-picker">
@@ -207,7 +197,6 @@
           </div>
         </div>
 
-        <!-- Active State (Sleeping) -->
         <div id="sleep-active-view" style="display: none;">
           <div class="sleep-active-info">
             <div>
@@ -218,7 +207,7 @@
           </div>
           <div class="sheet-sub-actions" style="margin-top: 12px;">
             <button type="button" class="btn-apple-secondary" id="btn-sleep-cancel">キャンセル</button>
-            <button type="button" class="btn-sleep-wake" id="btn-sleep-wake">起きた！（記録）</button>
+            <button type="button" class="btn-sleep-wake" id="btn-sleep-wake">起きた（記録）</button>
           </div>
         </div>
       </section>
@@ -256,7 +245,7 @@
           <span class="muted-label" id="session-count-label">0件</span>
         </div>
         <div class="session-list" id="session-list">
-          <p class="empty-note">ワークアウト記録はありません（日常の歩数・移動は上で計測中）</p>
+          <p class="empty-note">ワークアウト記録はありません</p>
         </div>
       </section>
 
@@ -264,18 +253,18 @@
   </main>
 
   <!-- =========================================================
-       TAB 2: DESTINY BOARD (Skill Tree)
+       TAB 2: ROADMAP (Goal Skill Tree)
        ========================================================= -->
   <main class="tab-view" id="view-board">
     <div class="board-shell">
       <div class="board-toolbar">
         <div class="board-jump-pills" id="board-jump-pills">
-          <button class="jump-pill active" data-target="root_main">👑 全体</button>
-          <button class="jump-pill" data-target="cal_root">🤸 自重技</button>
-          <button class="jump-pill" data-target="run_half">🏃 ラン</button>
-          <button class="jump-pill" data-target="life_root">🏠 生活</button>
-          <button class="jump-pill" data-target="eng_root">🔤 英語</button>
-          <button class="jump-pill" data-target="eco_root">📈 経済</button>
+          <button class="jump-pill active" data-target="root_main">全体</button>
+          <button class="jump-pill" data-target="cal_root">自重技</button>
+          <button class="jump-pill" data-target="run_half">ランニング</button>
+          <button class="jump-pill" data-target="life_root">生活習慣</button>
+          <button class="jump-pill" data-target="eng_root">英語</button>
+          <button class="jump-pill" data-target="eco_root">経済</button>
         </div>
       </div>
 
@@ -286,8 +275,8 @@
         </div>
 
         <div class="board-floating board-zoom-stack">
-          <button class="float-btn" id="btn-board-add" title="ノード追加">＋</button>
-          <button class="float-btn" id="btn-zoom-in" title="拡大">🔍</button>
+          <button class="float-btn" id="btn-board-add" title="目標を追加">＋</button>
+          <button class="float-btn" id="btn-zoom-in" title="拡大">＋</button>
           <button class="float-btn" id="btn-zoom-out" title="縮小">－</button>
           <button class="float-btn" id="btn-zoom-center" title="中央へ">◎</button>
         </div>
@@ -296,25 +285,21 @@
   </main>
 
   <!-- =========================================================
-       TAB 3: STATS & RADAR
+       TAB 3: TRENDS & PROGRESS
        ========================================================= -->
   <main class="tab-view" id="view-stats">
     <div class="page-stack">
       <section class="apple-card radar-card">
         <div class="card-header-row">
-          <h2 class="card-title">総合ステータス</h2>
+          <h2 class="card-title">総合達成バランス</h2>
           <span class="overall-score-pill tabular" id="stats-overall-score">0.0%</span>
         </div>
         <div class="radar-wrap" id="radar-container"></div>
-        <div class="title-callout">
-          <div class="title-callout-name" id="stats-title-name">ハーフマラソン冒険者</div>
-          <p class="title-callout-desc" id="stats-title-desc"></p>
-        </div>
       </section>
 
       <section class="apple-card">
         <div class="card-header-row">
-          <h2 class="card-title">5大カテゴリ達成度</h2>
+          <h2 class="card-title">カテゴリ別進捗</h2>
         </div>
         <div class="category-bars-list" id="category-bars-list"></div>
       </section>
@@ -330,7 +315,7 @@
   </main>
 
   <!-- =========================================================
-       TAB 4: QUESTS & ROUTINES
+       TAB 4: ROUTINE & TASKS
        ========================================================= -->
   <main class="tab-view" id="view-quests">
     <div class="page-stack">
@@ -345,7 +330,7 @@
 
       <section class="apple-card">
         <div class="card-header-row">
-          <h2 class="card-title">カスタムクエスト</h2>
+          <h2 class="card-title">タスク</h2>
           <button class="apple-pill-btn" id="btn-open-add-quest">＋ 追加</button>
         </div>
         <div class="quest-list" id="quest-list"></div>
@@ -354,88 +339,79 @@
   </main>
 
   <!-- =========================================================
-       TAB 5: REWARD SHOP & DATA
+       iOS FROSTED 4-TAB BAR
        ========================================================= -->
-  <main class="tab-view" id="view-shop">
-    <div class="page-stack">
-      <section class="apple-card shop-balance-card">
-        <div>
-          <div class="muted-label">現在の所持ゴールド</div>
-          <div class="shop-gold-big tabular">🪙 <span id="shop-gold-amount">0</span> <small>G</small></div>
-        </div>
-        <button class="apple-pill-btn" id="btn-open-add-reward">＋ ご褒美追加</button>
-      </section>
-
-      <section class="rewards-grid" id="rewards-grid"></section>
-
-      <section class="apple-card">
-        <div class="card-header-row">
-          <h2 class="card-title">クラウド同期 ＆ データ管理</h2>
-        </div>
-        <div class="settings-list">
-          <button class="settings-row" id="btn-toggle-biometric">
-            <span id="label-biometric-status">顔認証 / 指紋認証ロック: OFF</span>
-            <span class="chevron">›</span>
-          </button>
-          <button class="settings-row" id="btn-gcal-settings-row">
-            <span id="label-gcal-status">Googleカレンダー連携: 未連携</span>
-            <span class="chevron">›</span>
-          </button>
-          <button class="settings-row" id="btn-open-ai-settings">
-            <span>✨ Gemini AIキー設定</span>
-            <span class="chevron">›</span>
-          </button>
-          <button class="settings-row" id="btn-force-sync">
-            <span>☁️ Firestore と今すぐ同期</span>
-            <span class="chevron">›</span>
-          </button>
-          <button class="settings-row" id="btn-export-json">
-            <span>📤 バックアップ出力 (JSON)</span>
-            <span class="chevron">›</span>
-          </button>
-          <label class="settings-row">
-            <span>📥 バックアップ復元 (JSON)</span>
-            <span class="chevron">›</span>
-            <input type="file" id="input-import-json" accept=".json" hidden>
-          </label>
-          <button class="settings-row danger-row" id="btn-reset-all">
-            <span>🗑️ RPGデータを初期化</span>
-            <span class="chevron">›</span>
-          </button>
-        </div>
-      </section>
-    </div>
-  </main>
-
-  <!-- =========================================================
-       iOS FROSTED BOTTOM TAB BAR
-       ========================================================= -->
-  <nav class="bottom-tab-bar" role="tablist">
+  <nav class="bottom-tab-bar tab-bar-4" role="tablist">
     <button class="tab-btn active" data-tab="today">
-      <svg viewBox="0 0 24 24" class="tab-icon"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.1"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2.1"/></svg>
+      <svg viewBox="0 0 24 24" class="tab-icon"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
       <span>サマリー</span>
     </button>
     <button class="tab-btn" data-tab="board">
       <svg viewBox="0 0 24 24" class="tab-icon"><circle cx="12" cy="5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="5" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="19" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.8 7.2L6.3 15.8M13.2 7.2L17.7 15.8" stroke="currentColor" stroke-width="2"/></svg>
-      <span>ボード</span>
+      <span>ロードマップ</span>
     </button>
     <button class="tab-btn" data-tab="stats">
-      <svg viewBox="0 0 24 24" class="tab-icon"><path d="M4 19h16M7 16v-5M12 16V7M17 16v-8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
-      <span>ステータス</span>
+      <svg viewBox="0 0 24 24" class="tab-icon"><path d="M4 19h16M7 16v-5M12 16V7M17 16v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <span>トレンド</span>
     </button>
     <button class="tab-btn" data-tab="quests">
       <svg viewBox="0 0 24 24" class="tab-icon"><path d="M9 11l3 3 8-8M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>クエスト</span>
-    </button>
-    <button class="tab-btn" data-tab="shop">
-      <svg viewBox="0 0 24 24" class="tab-icon"><path d="M6 8h12l-1 12H7L6 8zM9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>ショップ</span>
+      <span>ルーティーン</span>
     </button>
   </nav>
 
   <!-- =========================================================
        iOS BOTTOM SHEET MODALS
        ========================================================= -->
+  <!-- 0. App Settings Sheet -->
+  <div class="sheet-backdrop" id="sheet-settings">
+    <div class="apple-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div>
+          <span class="sheet-kicker">SETTINGS</span>
+          <h3 class="sheet-title">設定 ＆ データ管理</h3>
+        </div>
+        <button class="sheet-close" data-close-sheet>✕</button>
+      </div>
+      <div class="settings-list">
+        <button class="settings-row" id="btn-profile-edit">
+          <span id="label-profile-name">名前・プロフィール</span>
+          <span class="chevron">›</span>
+        </button>
+        <button class="settings-row" id="btn-open-ai-settings">
+          <span>Gemini コーチ設定 ＆ カスタマイズ</span>
+          <span class="chevron">›</span>
+        </button>
+        <button class="settings-row" id="btn-toggle-biometric">
+          <span id="label-biometric-status">顔認証 / 指紋認証ロック: OFF</span>
+          <span class="chevron">›</span>
+        </button>
+        <button class="settings-row" id="btn-gcal-settings-row">
+          <span id="label-gcal-status">Googleカレンダー連携: 未連携</span>
+          <span class="chevron">›</span>
+        </button>
+        <button class="settings-row" id="btn-force-sync">
+          <span>Firestore と今すぐ同期</span>
+          <span class="chevron">›</span>
+        </button>
+        <button class="settings-row" id="btn-export-json">
+          <span>バックアップ出力 (JSON)</span>
+          <span class="chevron">›</span>
+        </button>
+        <label class="settings-row">
+          <span>バックアップ復元 (JSON)</span>
+          <span class="chevron">›</span>
+          <input type="file" id="input-import-json" accept=".json" hidden>
+        </label>
+        <button class="settings-row danger-row" id="btn-reset-all">
+          <span>データを初期化</span>
+          <span class="chevron">›</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- 1. Node Detail Sheet -->
   <div class="sheet-backdrop" id="sheet-node">
     <div class="apple-sheet">
@@ -443,7 +419,7 @@
       <div class="sheet-header">
         <div>
           <span class="sheet-kicker" id="sheet-node-cat">CATEGORY</span>
-          <h3 class="sheet-title" id="sheet-node-title">ノード名</h3>
+          <h3 class="sheet-title" id="sheet-node-title">目標名</h3>
         </div>
         <button class="sheet-close" data-close-sheet>✕</button>
       </div>
@@ -456,7 +432,7 @@
         <div class="xp-track"><div class="xp-fill" id="sheet-node-bar" style="width: 0%;"></div></div>
       </div>
       <div class="sheet-actions">
-        <button class="btn-apple-primary" id="btn-upgrade-node">✨ ステップアップ (+40 XP / +25 G)</button>
+        <button class="btn-apple-primary" id="btn-upgrade-node">ステップ達成を進める</button>
         <div class="sheet-sub-actions">
           <button class="btn-apple-secondary" id="btn-edit-node">編集</button>
           <button class="btn-apple-danger" id="btn-delete-node">削除</button>
@@ -470,7 +446,7 @@
     <div class="apple-sheet">
       <div class="sheet-handle"></div>
       <div class="sheet-header">
-        <h3 class="sheet-title" id="edit-node-heading">ノードを追加</h3>
+        <h3 class="sheet-title" id="edit-node-heading">目標を追加</h3>
         <button class="sheet-close" data-close-sheet>✕</button>
       </div>
       <form id="form-node" class="apple-form">
@@ -483,25 +459,25 @@
           <label class="form-field">
             <span>カテゴリ</span>
             <select id="input-node-cat">
-              <option value="calisthenics">🤸 カリステニクス</option>
-              <option value="running">🏃 ランニング</option>
-              <option value="lifestyle">🏠 生活習慣</option>
-              <option value="english">🔤 英語</option>
-              <option value="economy">📈 経済</option>
+              <option value="calisthenics">カリステニクス</option>
+              <option value="running">ランニング</option>
+              <option value="lifestyle">生活習慣</option>
+              <option value="english">英語</option>
+              <option value="economy">経済</option>
             </select>
           </label>
           <label class="form-field">
-            <span>最大レベル</span>
+            <span>最大ステップ</span>
             <input type="number" id="input-node-max" min="1" max="10" value="3">
           </label>
         </div>
         <label class="form-field">
-          <span>前提ノード</span>
+          <span>前提目標</span>
           <select id="input-node-parent"></select>
         </label>
         <label class="form-field">
           <span>達成条件・メモ</span>
-          <textarea id="input-node-desc" rows="3" placeholder="Lvl.1〜の達成条件"></textarea>
+          <textarea id="input-node-desc" rows="3" placeholder="段階ごとの達成条件"></textarea>
         </label>
         <button type="submit" class="btn-apple-primary">保存する</button>
       </form>
@@ -534,26 +510,25 @@
     </div>
   </div>
 
-  <!-- 4. Add Quest Sheet -->
+  <!-- 4. Add Task Sheet -->
   <div class="sheet-backdrop" id="sheet-quest">
     <div class="apple-sheet">
       <div class="sheet-handle"></div>
       <div class="sheet-header">
-        <h3 class="sheet-title">クエストを追加</h3>
+        <h3 class="sheet-title">タスクを追加</h3>
         <button class="sheet-close" data-close-sheet>✕</button>
       </div>
       <form id="form-quest" class="apple-form">
         <label class="form-field">
-          <span>クエスト内容</span>
+          <span>内容</span>
           <input type="text" id="input-quest-title" required placeholder="例: 10kmペース走を走り切る">
         </label>
         <label class="form-field">
-          <span>難易度</span>
+          <span>優先度</span>
           <select id="input-quest-diff">
-            <option value="EASY">EASY (+20 XP / +10 G)</option>
-            <option value="NORMAL" selected>NORMAL (+50 XP / +25 G)</option>
-            <option value="HARD">HARD (+120 XP / +60 G)</option>
-            <option value="BOSS">BOSS (+300 XP / +150 G)</option>
+            <option value="EASY">低</option>
+            <option value="NORMAL" selected>標準</option>
+            <option value="HARD">高</option>
           </select>
         </label>
         <button type="submit" class="btn-apple-primary">追加する</button>
@@ -561,35 +536,7 @@
     </div>
   </div>
 
-  <!-- 5. Add Reward Sheet -->
-  <div class="sheet-backdrop" id="sheet-reward">
-    <div class="apple-sheet">
-      <div class="sheet-handle"></div>
-      <div class="sheet-header">
-        <h3 class="sheet-title">ご褒美を追加</h3>
-        <button class="sheet-close" data-close-sheet>✕</button>
-      </div>
-      <form id="form-reward" class="apple-form">
-        <label class="form-field">
-          <span>ご褒美名</span>
-          <input type="text" id="input-reward-name" required placeholder="例: サウナ＆水風呂">
-        </label>
-        <div class="form-row-2">
-          <label class="form-field">
-            <span>絵文字</span>
-            <input type="text" id="input-reward-icon" value="🎁" required>
-          </label>
-          <label class="form-field">
-            <span>必要ゴールド</span>
-            <input type="number" id="input-reward-cost" min="10" step="10" value="150" required>
-          </label>
-        </div>
-        <button type="submit" class="btn-apple-primary">追加する</button>
-      </form>
-    </div>
-  </div>
-
-  <!-- 6. Profile Edit Sheet -->
+  <!-- 5. Profile Edit Sheet -->
   <div class="sheet-backdrop" id="sheet-profile">
     <div class="apple-sheet">
       <div class="sheet-handle"></div>
@@ -599,7 +546,7 @@
       </div>
       <form id="form-profile" class="apple-form">
         <label class="form-field">
-          <span>プレイヤー名</span>
+          <span>名前</span>
           <input type="text" id="input-player-name" required>
         </label>
         <button type="submit" class="btn-apple-primary">保存する</button>
@@ -607,7 +554,7 @@
     </div>
   </div>
 
-  <!-- 6.5. Today's Meals Detail Sheet -->
+  <!-- 6. Today's Meals Detail Sheet -->
   <div class="sheet-backdrop" id="sheet-meal-detail">
     <div class="apple-sheet">
       <div class="sheet-handle"></div>
@@ -635,7 +582,7 @@
       <div class="standby-clock tabular" id="standby-clock">00:00</div>
       <div class="standby-elapsed tabular" id="standby-elapsed">睡眠経過 0時間00分</div>
       <div class="standby-actions">
-        <button type="button" class="btn-sleep-wake" id="btn-standby-wake" style="width:100%; padding:16px; font-size:1.05rem;">☀️ 起きた！（記録して終了）</button>
+        <button type="button" class="btn-sleep-wake" id="btn-standby-wake" style="width:100%; padding:16px; font-size:1.05rem;">起きた（記録して終了）</button>
         <div class="sheet-sub-actions" style="width:100%; margin-top:10px;">
           <button type="button" class="btn-apple-secondary" id="btn-alarm-test">音テスト</button>
           <button type="button" class="btn-apple-secondary" id="btn-standby-close">通常画面へ</button>
@@ -650,7 +597,7 @@
       <div class="sheet-handle"></div>
       <div class="sheet-header">
         <div>
-          <span class="sheet-kicker" id="meal-sheet-kicker">AI NUTRITION SCAN</span>
+          <span class="sheet-kicker" id="meal-sheet-kicker">NUTRITION SCAN</span>
           <h3 class="sheet-title" id="meal-sheet-title">食事を記録</h3>
         </div>
         <button class="sheet-close" data-close-sheet>✕</button>
@@ -658,30 +605,30 @@
 
       <div class="meal-photo-actions" id="meal-photo-actions">
         <label class="btn-photo-pick">
-          📷 カメラで撮る（料理 / 成分表）
+          カメラで撮る（料理 / 成分表）
           <input type="file" id="input-meal-camera" accept="image/*" capture="environment" hidden>
         </label>
         <label class="btn-photo-pick btn-photo-secondary">
-          🖼️ アルバムから選ぶ
+          アルバムから選ぶ
           <input type="file" id="input-meal-gallery" accept="image/*" hidden>
         </label>
       </div>
 
       <div id="fav-meals-section" style="margin-bottom: 14px;">
-        <div class="muted-label" style="margin-bottom: 6px;">My定番メニュー（1タップで正確記録）</div>
+        <div class="muted-label" style="margin-bottom: 6px;">My定番メニュー（1タップで記録）</div>
         <div class="meal-list" id="fav-meals-list"></div>
       </div>
 
       <div id="meal-preview-wrap" class="meal-preview-wrap" style="display: none;">
         <img id="meal-preview-img" alt="食事プレビュー">
-        <div id="meal-ai-status" class="meal-ai-status">AI解析中...</div>
+        <div id="meal-ai-status" class="meal-ai-status">解析中...</div>
       </div>
 
       <form id="form-meal" class="apple-form">
         <input type="hidden" id="input-meal-id">
         <label class="form-field">
           <span>料理名</span>
-          <input type="text" id="input-meal-name" required placeholder="写真を撮ると自動入力されます（手入力もOK）">
+          <input type="text" id="input-meal-name" required placeholder="写真を撮ると自動入力されます（手入力も可）">
         </label>
         <div class="form-row-2">
           <label class="form-field">
@@ -709,7 +656,7 @@
           <input type="checkbox" id="input-meal-save-fav" style="width:auto;">
           <span>このメニューを「My定番」にも保存する</span>
         </label>
-        <button type="submit" class="btn-apple-primary" id="btn-meal-submit">食事を記録する (+15 XP / +10 G)</button>
+        <button type="submit" class="btn-apple-primary" id="btn-meal-submit">食事を記録する</button>
       </form>
     </div>
   </div>
@@ -769,30 +716,30 @@
       <div class="sheet-handle"></div>
       <div class="sheet-header">
         <div>
-          <span class="sheet-kicker">AI PERSONALIZATION</span>
+          <span class="sheet-kicker">GEMINI COACH</span>
           <h3 class="sheet-title">AIコーチ設定 ＆ カスタマイズ</h3>
         </div>
         <button class="sheet-close" data-close-sheet>✕</button>
       </div>
 
       <form id="form-ai-settings" class="apple-form">
-        <div class="settings-section-title">1. AIのキャラ ＆ カスタム指示（クラウド同期）</div>
+        <div class="settings-section-title">1. コーチのスタイル ＆ カスタム指示</div>
         <label class="form-field">
-          <span>AIコーチの人格・口調</span>
+          <span>スタイル・口調</span>
           <select id="input-ai-persona">
-            <option value="partner">🤝 頼れる相棒トレーナー（標準）</option>
-            <option value="kansai">🔥 関西弁の兄貴コーチ</option>
-            <option value="science">🧪 スポーツ科学コーチ（論理派）</option>
-            <option value="spartan">⚔️ ストイック鬼教官</option>
-            <option value="rpg_guide">🧙 RPGギルドのナビゲーター</option>
+            <option value="partner">パーソナルトレーナー（標準）</option>
+            <option value="kansai">関西弁の兄貴コーチ</option>
+            <option value="science">スポーツ科学コーチ（論理派）</option>
+            <option value="spartan">ストイックコーチ</option>
+            <option value="gentle">やさしい伴走コーチ</option>
           </select>
         </label>
         <label class="form-field">
           <span>カスタム指示（自由記述）</span>
-          <textarea id="input-ai-custom-prompt" rows="2" placeholder="例: 返答は簡潔に3行以内。手首に負担が少ない自重メニュー優先で！"></textarea>
+          <textarea id="input-ai-custom-prompt" rows="2" placeholder="例: 返答は簡潔に3行以内。手首に負担が少ないメニュー優先で"></textarea>
         </label>
 
-        <div class="settings-section-title">2. あなたの体格・目標（クラウド同期）</div>
+        <div class="settings-section-title">2. 体格・目標</div>
         <div class="form-row-2">
           <label class="form-field">
             <span>身長 (cm)</span>
@@ -805,12 +752,12 @@
         </div>
         <label class="form-field">
           <span>現在のメイン目標</span>
-          <input type="text" id="input-body-goal" placeholder="例: フルマラソン完走＋プランシェ習得・引き締め">
+          <input type="text" id="input-body-goal" placeholder="例: フルマラソン完走・引き締め">
         </label>
 
         <div class="settings-section-title">3. 長期メモリ（AIが毎回覚えていること）</div>
         <div class="memory-add-row">
-          <input type="text" id="input-new-memory" placeholder="例: 右肩が少し張りやすい / 夜はバイトで遅い">
+          <input type="text" id="input-new-memory" placeholder="例: 右肩が張りやすい / 夜はバイトで遅い">
           <button type="button" class="apple-pill-btn" id="btn-add-memory">＋ 追加</button>
         </div>
         <div class="memory-list" id="ai-memory-list"></div>
@@ -823,12 +770,12 @@
         <label class="form-field">
           <span>使用モデル</span>
           <select id="input-gemini-model">
-            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（高速・最新おすすめ）</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（高速・おすすめ）</option>
             <option value="gemini-3.5-flash">gemini-3.5-flash（バランス・高精度）</option>
           </select>
         </label>
         <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="text-btn" style="text-align:right;">
-          🔑 Google AI Studio でキー取得 ↗
+          Google AI Studio でキー取得 ↗
         </a>
 
         <button type="submit" class="btn-apple-primary">すべての設定を保存する</button>
@@ -901,7 +848,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=16"></script>
+  <script type="module" src="js/app.js?v=17"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -912,7 +859,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=16').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=17').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>

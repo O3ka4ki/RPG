@@ -1,6 +1,6 @@
 {
-  "name": "RPG Status",
-  "short_name": "RPG Status",
+  "name": "Fitness & Life",
+  "short_name": "Fitness",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#000000",

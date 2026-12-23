@@ -61,7 +61,7 @@ export function renderRadarSvg(containerEl, averages) {
       const info = CATEGORIES[k];
       const val = Math.round(averages[k] || 0);
       return `
-        <text x="${x.toFixed(1)}" y="${(y - 3).toFixed(1)}" text-anchor="middle" fill="#F5F5F7" font-size="11" font-weight="700">${info.icon} ${info.shortName}</text>
+        <text x="${x.toFixed(1)}" y="${(y - 3).toFixed(1)}" text-anchor="middle" fill="#F5F5F7" font-size="11" font-weight="700">${info.shortName}</text>
         <text x="${x.toFixed(1)}" y="${(y + 11).toFixed(1)}" text-anchor="middle" fill="${info.color}" font-size="10" font-weight="700">${val}%</text>
       `;
     })

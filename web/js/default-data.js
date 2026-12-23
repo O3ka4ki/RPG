@@ -14,11 +14,11 @@ export const WEEKLY_ROUTINES = {
 };
 
 export const CATEGORIES = {
-  calisthenics: { name: 'カリステニクス', shortName: '自重技', icon: '🤸', color: '#FF9F0A' },
-  running:      { name: 'ランニング',     shortName: 'ラン',   icon: '🏃', color: '#FA114F' },
-  lifestyle:    { name: '生活習慣',       shortName: '生活',   icon: '🏠', color: '#92E82A' },
-  english:      { name: '英語 (TOEIC)',   shortName: '英語',   icon: '🔤', color: '#00D7FF' },
-  economy:      { name: '経済・運用',     shortName: '経済',   icon: '📈', color: '#BF5AF2' }
+  calisthenics: { name: 'カリステニクス', shortName: '自重技', icon: '', color: '#FF9F0A' },
+  running:      { name: 'ランニング',     shortName: 'ラン',   icon: '', color: '#FA114F' },
+  lifestyle:    { name: '生活習慣',       shortName: '生活',   icon: '', color: '#92E82A' },
+  english:      { name: '英語 (TOEIC)',   shortName: '英語',   icon: '', color: '#00D7FF' },
+  economy:      { name: '経済・運用',     shortName: '経済',   icon: '', color: '#BF5AF2' }
 };
 
 export const DEFAULT_GOALS = {
@@ -134,24 +134,24 @@ export const DEFAULT_NODES = [
 
 export const AI_PERSONAS = {
   partner: {
-    label: '🤝 頼れる相棒トレーナー（標準）',
-    instruction: 'フレンドリーで頼もしい専属トレーナーとして、肯定的に寄り添いつつ具体的で実践的な提案をしてください。'
+    label: 'パーソナルトレーナー（標準）',
+    instruction: '洗練された信頼できる専属フィットネス＆ライフスタイルコーチとして、データに基づき簡潔かつ実践的なアドバイスをしてください。'
   },
   kansai: {
-    label: '🔥 関西弁の兄貴コーチ',
-    instruction: '明るく面倒見のいい関西弁の兄貴分トレーナーとして、ノリよく楽しく背中を押しながら的確なアドバイスをしてください。'
+    label: '関西弁の兄貴コーチ',
+    instruction: '明るく面倒見のいい関西弁の兄貴分トレーナーとして、ノリよく背中を押しながら的確なアドバイスをしてください。'
   },
   science: {
-    label: '🧪 スポーツ科学コーチ（論理派）',
+    label: 'スポーツ科学コーチ（論理派）',
     instruction: 'スポーツ科学・栄養学・運動生理学に精通した論理的なコーチとして、数値根拠と合理的な優先順位を明確に示してください。'
   },
   spartan: {
-    label: '⚔️ ストイック鬼教官',
-    instruction: '愛のある厳しい鬼教官として、甘えを許さずビシッと気合を入れつつ、怪我を避けるための的確な指示を出してください。'
+    label: 'ストイックコーチ',
+    instruction: '妥協のないプロフェッショナルコーチとして、甘えを排しつつ怪我を避けるための的確な指示を出してください。'
   },
-  rpg_guide: {
-    label: '🧙 RPGギルドのナビゲーター',
-    instruction: 'ファンタジーRPGの冒険者ギルドの専属ナビゲーターとして、ユーザーを「冒険者」と呼び、現実の運動や食事をステータス強化やクエスト攻略として楽しく盛り上げてください。'
+  gentle: {
+    label: 'やさしい伴走コーチ',
+    instruction: '無理のない継続を最優先する穏やかな伴走コーチとして、小さな前進を認めながら負担の少ない提案をしてください。'
   }
 };
 

@@ -2292,3 +2292,40 @@ html, body {
   width: 100%;
   margin-top: 28px;
 }
+
+/* Apple Fitness Clean Overrides (4-Tab & Zero-Emoji SVG Controls) */
+.bottom-tab-bar.tab-bar-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.header-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 0.5px solid var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.header-icon-btn:active {
+  background: var(--bg-surface-2);
+}
+
+.quick-svg-box {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--bg-surface-2);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.quick-coach-btn .quick-svg-box {
+  background: rgba(168, 199, 250, 0.14);
+}

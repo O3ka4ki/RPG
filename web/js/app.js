@@ -26,10 +26,9 @@ import { sleepAlarm } from './sleep.js';
 const WEEKDAY_SHORT = ['日', '月', '火', '水', '木', '金', '土'];
 const TAB_TITLES = {
   today: 'サマリー',
-  board: 'デスティニーボード',
-  stats: 'ステータス',
-  quests: 'クエスト',
-  shop: 'ショップ'
+  board: 'ロードマップ',
+  stats: 'トレンド',
+  quests: 'ルーティーン'
 };
 
 let currentTab = 'today';
@@ -143,15 +142,15 @@ function setRingProgress(circleId, circumference, ratio) {
   el.style.strokeDashoffset = offset.toFixed(2);
 }
 
-function computeActivityRank(moveRatio, exRatio, stepsRatio) {
+function computeActivityCondition(moveRatio, exRatio, stepsRatio) {
   const avg = (Math.min(1.2, moveRatio) + Math.min(1.2, exRatio) + Math.min(1.2, stepsRatio)) / 3;
   if (moveRatio >= 1 && exRatio >= 1 && stepsRatio >= 1) {
-    return { rank: 'RANK S', condition: '⚡ 3リング完全達成', color: '#FFD60A' };
+    return { condition: '全リング達成', color: '#92E82A' };
   }
-  if (avg >= 0.85) return { rank: 'RANK A', condition: '🔥 絶好調', color: '#92E82A' };
-  if (avg >= 0.55) return { rank: 'RANK B', condition: '✨ 良好ペース', color: '#00D7FF' };
-  if (avg >= 0.25) return { rank: 'RANK C', condition: '🚶 ウォームアップ中', color: '#FF9F0A' };
-  return { rank: 'REST', condition: '🛌 リカバリー中', color: '#98989D' };
+  if (avg >= 0.85) return { condition: '好調ペース', color: '#92E82A' };
+  if (avg >= 0.55) return { condition: '順調', color: '#00D7FF' };
+  if (avg >= 0.25) return { condition: 'ウォームアップ', color: '#FF9F0A' };
+  return { condition: 'リカバリー', color: '#98989D' };
 }
 
 // ==========================================================================
@@ -162,29 +161,27 @@ function renderHeader(state, syncStatus) {
   const dateLabel = `${now.getMonth() + 1}月${now.getDate()}日（${WEEKDAY_SHORT[now.getDay()]}）`;
   document.getElementById('header-date').textContent = dateLabel;
   document.getElementById('header-title').textContent = TAB_TITLES[currentTab] || 'サマリー';
-  document.getElementById('header-lv').textContent = `Lv.${state.player.level}`;
 
   const chip = document.getElementById('btn-sync-chip');
   const label = document.getElementById('sync-label');
-  chip.dataset.state = syncStatus;
-  if (syncStatus === 'online') label.textContent = 'クラウド同期';
-  else if (syncStatus === 'syncing') label.textContent = '同期中...';
-  else if (syncStatus === 'error') label.textContent = '同期エラー';
-  else label.textContent = 'ローカル';
+  if (chip && label) {
+    chip.dataset.state = syncStatus;
+    if (syncStatus === 'online') label.textContent = '同期済み';
+    else if (syncStatus === 'syncing') label.textContent = '同期中';
+    else if (syncStatus === 'error') label.textContent = '同期エラー';
+    else label.textContent = 'ローカル';
+  }
+
+  const profileLabel = document.getElementById('label-profile-name');
+  if (profileLabel) {
+    profileLabel.textContent = `プロフィール: ${state.player?.name || 'Adventurer'}`;
+  }
 }
 
 function renderPlayerCard(state) {
   store.checkStreakExpiry();
-  const titleInfo = store.getPlayerTitle();
-
-  document.getElementById('player-name').textContent = state.player.name || 'Adventurer';
-  document.getElementById('player-title-sub').textContent = titleInfo.title;
-  document.getElementById('player-streak').textContent = state.player.streak?.current || 0;
-  document.getElementById('player-gold').textContent = (state.player.gold || 0).toLocaleString('ja-JP');
-  document.getElementById('player-level-label').textContent = `Level ${state.player.level}`;
-  document.getElementById('player-xp-label').textContent = `${state.player.xp} / ${state.player.nextXp} XP`;
-  const xpPct = Math.min(100, Math.round((state.player.xp / Math.max(1, state.player.nextXp)) * 100));
-  document.getElementById('player-xp-fill').style.width = `${xpPct}%`;
+  const streakEl = document.getElementById('player-streak');
+  if (streakEl) streakEl.textContent = state.player.streak?.current || 0;
 }
 
 function renderActivitySection(state) {
@@ -226,14 +223,12 @@ function renderActivitySection(state) {
   document.getElementById('val-distance').textContent = distKm;
   document.getElementById('val-total-kcal').textContent = totalKcal.toLocaleString('ja-JP');
 
-  const claimedToday = state.claimedActivity?.[todayStr]?.xp || 0;
-  document.getElementById('val-activity-xp').textContent = claimedToday.toLocaleString('ja-JP');
-
-  const rankInfo = computeActivityRank(moveRatio, exRatio, stepsRatio);
-  const rankBadge = document.getElementById('today-rank-badge');
-  rankBadge.textContent = rankInfo.rank;
-  rankBadge.style.color = rankInfo.color;
-  document.getElementById('condition-pill').textContent = rankInfo.condition;
+  const condInfo = computeActivityCondition(moveRatio, exRatio, stepsRatio);
+  const condPill = document.getElementById('condition-pill');
+  if (condPill) {
+    condPill.textContent = condInfo.condition;
+    condPill.style.color = condInfo.color;
+  }
 
   const syncEl = document.getElementById('activity-last-sync');
   if (today.updatedAt) {
@@ -260,7 +255,6 @@ function renderActivitySection(state) {
         return `
           <div class="row-tile">
             <div class="row-tile-left">
-              <span class="row-tile-icon">🏃</span>
               <div>
                 <div class="row-tile-title">${escapeHtml(s.title || s.type)}</div>
                 <div class="row-tile-sub">${escapeHtml(t)}</div>
@@ -317,15 +311,14 @@ function buildRoutineTileHtml(dayIndex, state) {
   return `
     <div class="row-tile">
       <div class="row-tile-left">
-        <span class="row-tile-icon">${r.icon}</span>
         <div>
           <div class="row-tile-title">${escapeHtml(r.title)}</div>
-          <div class="row-tile-sub">+${r.xp} XP ・ +${r.gold} G</div>
+          <div class="row-tile-sub">${escapeHtml(r.fullDay || '')}</div>
         </div>
       </div>
       ${
         done
-          ? '<span class="done-pill">完了済み</span>'
+          ? '<span class="done-pill">完了</span>'
           : `<button class="btn-complete-pill" data-complete-routine="${dayIndex}">完了</button>`
       }
     </div>
@@ -340,11 +333,7 @@ function renderTodayRoutine(state) {
 
 function renderStatsTab(state) {
   const { averages, overallAvg } = store.getCategoryScores();
-  const titleInfo = store.getPlayerTitle();
-
   document.getElementById('stats-overall-score').textContent = `${overallAvg.toFixed(1)}%`;
-  document.getElementById('stats-title-name').textContent = titleInfo.title;
-  document.getElementById('stats-title-desc').textContent = titleInfo.desc;
 
   renderRadarSvg(document.getElementById('radar-container'), averages);
 
@@ -354,7 +343,7 @@ function renderStatsTab(state) {
       return `
         <div class="cat-bar-item">
           <div class="cat-bar-top">
-            <span>${info.icon} ${info.name}</span>
+            <span>${info.name}</span>
             <span class="tabular" style="color: ${info.color}">${score.toFixed(1)}%</span>
           </div>
           <div class="xp-track">
@@ -411,19 +400,19 @@ function renderQuestsTab(state) {
 
   document.getElementById('selected-routine-slot').innerHTML = buildRoutineTileHtml(selectedWeekday, state);
 
+  const priorityLabel = { EASY: '優先度: 低', NORMAL: '優先度: 標準', HARD: '優先度: 高', BOSS: '重要' };
   const list = document.getElementById('quest-list');
   if (!state.quests.length) {
-    list.innerHTML = '<p class="empty-note">カスタムクエストはありません。「＋ 追加」から作成できます。</p>';
+    list.innerHTML = '<p class="empty-note">タスクはありません。「＋ 追加」から登録できます。</p>';
   } else {
     list.innerHTML = state.quests
       .map(
         (q) => `
           <div class="row-tile">
             <div class="row-tile-left">
-              <span class="row-tile-icon">🎯</span>
               <div>
                 <div class="row-tile-title">${escapeHtml(q.title)}</div>
-                <div class="row-tile-sub">${q.difficulty} ・ +${q.xp} XP ・ +${q.gold} G</div>
+                <div class="row-tile-sub">${priorityLabel[q.difficulty] || '優先度: 標準'}</div>
               </div>
             </div>
             <button class="btn-complete-pill" data-complete-quest="${q.id}">完了</button>
@@ -434,23 +423,8 @@ function renderQuestsTab(state) {
   }
 }
 
-function renderShopTab(state) {
-  document.getElementById('shop-gold-amount').textContent = (state.player.gold || 0).toLocaleString('ja-JP');
-  document.getElementById('rewards-grid').innerHTML = state.rewards
-    .map((r) => {
-      const canBuy = (state.player.gold || 0) >= r.cost;
-      return `
-        <div class="reward-card">
-          <div class="reward-icon">${escapeHtml(r.icon)}</div>
-          <div class="reward-name">${escapeHtml(r.name)}</div>
-          <div class="reward-cost tabular">🪙 ${r.cost.toLocaleString('ja-JP')} G</div>
-          <button class="btn-buy" data-buy-reward="${r.id}" ${canBuy ? '' : 'disabled'}>
-            ${canBuy ? '交換する' : 'ゴールド不足'}
-          </button>
-        </div>
-      `;
-    })
-    .join('');
+function renderShopTab() {
+  // Apple路線ではショップタブ廃止（互換性のため空関数を維持）
 }
 
 function renderNutritionSection(state) {
@@ -843,7 +817,7 @@ function openNodeDetailSheet(node) {
   const cur = node.level || 0;
   const max = node.maxLevel || 1;
 
-  document.getElementById('sheet-node-cat').textContent = `${cat.icon} ${cat.name} ・ ${node.stage || ''}`;
+  document.getElementById('sheet-node-cat').textContent = `${cat.name}${node.stage ? ` ・ ${node.stage}` : ''}`;
   document.getElementById('sheet-node-title').textContent = node.title;
   document.getElementById('sheet-node-desc').textContent = node.desc || '説明なし';
   document.getElementById('sheet-node-lvl').textContent = `${cur} / ${max}`;
@@ -852,13 +826,13 @@ function openNodeDetailSheet(node) {
   const upBtn = document.getElementById('btn-upgrade-node');
   if (cur >= max) {
     upBtn.disabled = true;
-    upBtn.textContent = '✨ MASTERED（最高レベル達成）';
+    upBtn.textContent = '達成済み';
   } else if (!unlocked) {
     upBtn.disabled = true;
-    upBtn.textContent = '🔒 前提ノードを先に1段階クリアしてください';
+    upBtn.textContent = '前提目標を先に達成してください';
   } else {
     upBtn.disabled = false;
-    upBtn.textContent = `✨ ステップアップ (${cur + 1}/${max}) +40 XP`;
+    upBtn.textContent = `ステップ達成を進める (${cur + 1}/${max})`;
   }
 
   document.getElementById('btn-delete-node').style.display = node.id === 'root_main' ? 'none' : 'block';
@@ -891,6 +865,13 @@ function openEditNodeSheet(node = null) {
 // EVENT WIRING
 // ==========================================================================
 function setupEvents() {
+  // Settings sheet trigger
+  document.getElementById('btn-open-settings')?.addEventListener('click', () => {
+    haptic(10);
+    renderCalendarSection();
+    openSheet('sheet-settings');
+  });
+
   // Bottom Tabs
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -952,7 +933,7 @@ function setupEvents() {
       const done = store.completeRoutine(dayIdx);
       if (done) {
         haptic(25);
-        showToast(`✅ ${done.title} 完了！ +${done.xp} XP / +${done.gold} G`);
+        showToast(`${done.title} を完了しました`);
       }
       return;
     }
@@ -962,7 +943,7 @@ function setupEvents() {
       const done = store.completeQuest(questBtn.dataset.completeQuest);
       if (done) {
         haptic(25);
-        showToast(`🎉 クエスト達成！ +${done.xp} XP / +${done.gold} G`);
+        showToast(`タスク「${done.title}」を完了しました`);
       }
       return;
     }
@@ -1188,8 +1169,8 @@ function setupEvents() {
     showToast('クエストを追加しました');
   });
 
-  document.getElementById('btn-open-add-reward').addEventListener('click', () => openSheet('sheet-reward'));
-  document.getElementById('form-reward').addEventListener('submit', (e) => {
+  document.getElementById('btn-open-add-reward')?.addEventListener('click', () => openSheet('sheet-reward'));
+  document.getElementById('form-reward')?.addEventListener('submit', (e) => {
     e.preventDefault();
     store.addReward(
       document.getElementById('input-reward-name').value,
@@ -1197,7 +1178,7 @@ function setupEvents() {
       document.getElementById('input-reward-cost').value
     );
     e.target.reset();
-    closeAllSheets();
+    closeAllSheets(false);
     showToast('ご褒美を追加しました');
   });
 
@@ -1936,10 +1917,7 @@ function boot() {
     }
   );
 
-  store.onLevelUpCallback = (newLv) => {
-    haptic(50);
-    showToast(`🎉 LEVEL UP! Level ${newLv} に到達！`);
-  };
+  store.onLevelUpCallback = null;
 
   store.subscribe((state, syncStatus) => {
     renderAll(state, syncStatus);
@@ -1973,15 +1951,8 @@ function boot() {
     (data) => {
       activityMap = data || {};
       const todayRec = activityMap[formatLocalDate()];
-      const gained = store.reconcileDailyActivity(todayRec);
+      store.reconcileDailyActivity(todayRec);
       renderAll();
-      if (gained) {
-        showToast(
-          gained.allRingsClosed
-            ? `🏆 3リング完全達成ボーナス！ +${gained.deltaXp} XP / +${gained.deltaGold} G`
-            : `⚡ 今日の動きが反映されました！ +${gained.deltaXp} XP / +${gained.deltaGold} G`
-        );
-      }
     },
     (err) => {
       console.error('Activity subscription error:', err);
