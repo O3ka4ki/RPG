@@ -565,13 +565,18 @@
 
       <div class="meal-photo-actions">
         <label class="btn-photo-pick">
-          📷 カメラで撮る
+          📷 カメラで撮る（料理 / 成分表）
           <input type="file" id="input-meal-camera" accept="image/*" capture="environment" hidden>
         </label>
         <label class="btn-photo-pick btn-photo-secondary">
           🖼️ アルバムから選ぶ
           <input type="file" id="input-meal-gallery" accept="image/*" hidden>
         </label>
+      </div>
+
+      <div id="fav-meals-section" style="margin-bottom: 14px;">
+        <div class="muted-label" style="margin-bottom: 6px;">My定番メニュー（1タップで正確記録）</div>
+        <div class="meal-list" id="fav-meals-list"></div>
       </div>
 
       <div id="meal-preview-wrap" class="meal-preview-wrap" style="display: none;">
@@ -606,7 +611,11 @@
         </div>
         <input type="hidden" id="input-meal-comment">
         <div id="meal-ai-comment-box" class="ai-comment-box" style="display: none;"></div>
-        <button type="submit" class="btn-apple-primary">✨ 食事を記録する (+15 XP / +10 G)</button>
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.82rem; color:var(--text-secondary);">
+          <input type="checkbox" id="input-meal-save-fav" style="width:auto;">
+          <span>このメニューを「My定番」にも保存する</span>
+        </label>
+        <button type="submit" class="btn-apple-primary">食事を記録する (+15 XP / +10 G)</button>
       </form>
     </div>
   </div>
@@ -749,7 +758,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=10"></script>
+  <script type="module" src="js/app.js?v=11"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -760,7 +769,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=10').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=11').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>

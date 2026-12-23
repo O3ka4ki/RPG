@@ -617,6 +617,36 @@ function renderAiChat(state) {
   }
 }
 
+function renderFavoriteMeals(state = store.state) {
+  const listEl = document.getElementById('fav-meals-list');
+  const secEl = document.getElementById('fav-meals-section');
+  if (!listEl || !secEl) return;
+  const favs = state.favoriteMeals || [];
+  if (!favs.length) {
+    secEl.style.display = 'none';
+    return;
+  }
+  secEl.style.display = 'block';
+  listEl.innerHTML = favs
+    .map(
+      (f) => `
+        <div class="row-tile">
+          <div class="row-tile-left">
+            <div>
+              <div class="row-tile-title">${escapeHtml(f.name)}</div>
+              <div class="row-tile-sub tabular">${f.calories}kcal (P${f.protein} F${f.fat} C${f.carbs})</div>
+            </div>
+          </div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="btn-complete-pill" data-quick-fav-meal="${f.id}">記録</button>
+            <button type="button" class="meal-del-btn" data-del-fav-meal="${f.id}">削除</button>
+          </div>
+        </div>
+      `
+    )
+    .join('');
+}
+
 function renderAiMemoryList(state = store.state) {
   const el = document.getElementById('ai-memory-list');
   if (!el) return;
@@ -861,6 +891,26 @@ function setupEvents() {
       const idx = Number(delThumbBtn.dataset.removeAttach);
       aiAttachedFiles.splice(idx, 1);
       renderAiAttachmentsRef?.();
+      return;
+    }
+
+    const quickFavBtn = e.target.closest('[data-quick-fav-meal]');
+    if (quickFavBtn) {
+      const fav = (store.state.favoriteMeals || []).find((f) => f.id === quickFavBtn.dataset.quickFavMeal);
+      if (fav) {
+        store.addMeal(fav);
+        closeAllSheets();
+        haptic(20);
+        showToast(`${fav.name} (${fav.calories}kcal) を記録しました (+15 XP)`);
+      }
+      return;
+    }
+
+    const delFavBtn = e.target.closest('[data-del-fav-meal]');
+    if (delFavBtn) {
+      store.deleteFavoriteMeal(delFavBtn.dataset.delFavMeal);
+      renderFavoriteMeals(store.state);
+      showToast('My定番から削除しました');
     }
   });
 
@@ -1036,6 +1086,7 @@ function setupEvents() {
     document.getElementById('meal-preview-wrap').style.display = 'none';
     document.getElementById('meal-ai-comment-box').style.display = 'none';
     document.getElementById('input-meal-comment').value = '';
+    renderFavoriteMeals(store.state);
     openSheet('sheet-meal');
   };
   document.getElementById('btn-open-meal-sheet').addEventListener('click', openMealSheet);
@@ -1090,17 +1141,21 @@ function setupEvents() {
 
   document.getElementById('form-meal').addEventListener('submit', (e) => {
     e.preventDefault();
-    const added = store.addMeal({
+    const mealData = {
       name: document.getElementById('input-meal-name').value,
       calories: document.getElementById('input-meal-kcal').value,
       protein: document.getElementById('input-meal-p').value,
       fat: document.getElementById('input-meal-f').value,
       carbs: document.getElementById('input-meal-c').value,
       comment: document.getElementById('input-meal-comment').value
-    });
+    };
+    const added = store.addMeal(mealData);
+    if (document.getElementById('input-meal-save-fav')?.checked) {
+      store.saveFavoriteMeal(mealData);
+    }
     closeAllSheets();
     haptic(25);
-    showToast(`🍽️ ${added.name} (${added.calories}kcal) を記録！ +15 XP`);
+    showToast(`${added.name} (${added.calories}kcal) を記録しました (+15 XP)`);
   });
 
   // ========================================================================
@@ -1318,6 +1373,28 @@ function setupEvents() {
 function executeAiAction(act) {
   if (!act || !act.type) return null;
   switch (act.type) {
+    case 'update_last_meal': {
+      const updated = store.updateLastMeal({
+        name: act.name,
+        calories: act.calories,
+        protein: act.protein,
+        fat: act.fat,
+        carbs: act.carbs
+      });
+      return updated
+        ? `直前の食事を修正: ${updated.name} (${updated.calories}kcal / P${updated.protein} F${updated.fat} C${updated.carbs})`
+        : null;
+    }
+    case 'save_favorite_meal': {
+      const saved = store.saveFavoriteMeal({
+        name: act.name,
+        calories: act.calories,
+        protein: act.protein,
+        fat: act.fat,
+        carbs: act.carbs
+      });
+      return saved ? `My定番に登録: ${saved.name} (${saved.calories}kcal)` : null;
+    }
     case 'add_quest': {
       if (!act.title) return null;
       const diff = ['EASY', 'NORMAL', 'HARD', 'BOSS'].includes(String(act.difficulty).toUpperCase())

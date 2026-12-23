@@ -94,6 +94,11 @@ export function buildUserContext(state, activityMap) {
     ? meals.map((m) => `  - ${m.time} ${m.name}: ${m.calories}kcal (P${m.protein}g F${m.fat}g C${m.carbs}g)`).join('\n')
     : '  - まだ記録なし';
 
+  const favMeals = state.favoriteMeals || [];
+  const favMealLines = favMeals.length
+    ? favMeals.map((f) => `  - ${f.name}: ${f.calories}kcal (P${f.protein}g F${f.fat}g C${f.carbs}g)`).join('\n')
+    : '  - まだ登録なし';
+
   const todayDow = new Date().getDay();
   const routines = state.weeklyRoutines || WEEKLY_ROUTINES;
   const todayRoutine = routines[todayDow] || WEEKLY_ROUTINES[todayDow];
@@ -153,23 +158,34 @@ ${weekLines.join('\n')}
   カロリー収支(摂取 - 総消費): ${mealTotal.cal - Math.round(todayAct.totalCaloriesKcal || 0)}kcal
 - 今日の食事明細:
 ${mealLines}
+- 登録済み「My定番メニュー」（一致する食事報告があればこの正確な数値をそのまま使うこと）:
+${favMealLines}
 - 今日の曜日ルーティーン (${todayRoutine?.fullDay}, day=${todayDow}): ${todayRoutine?.title} [${routineDone ? '完了済み' : '未完了'}]
 - 週間ルーティーン一覧: ${weeklyRoutineSummary}
 - 現在のカスタムクエスト一覧:
 ${questLines}
 - 進行中スキル目標の一部: ${activeNodes}
 
+【食事の栄養成分・高精度計算ルール】
+- 写真に「栄養成分表示ラベル」が写っている場合は、推測せず記載されているエネルギー・たんぱく質・脂質・炭水化物の数値を正確にそのまま読み取ること（100gあたり表記の場合は内容量から換算する）。
+- 「My定番メニュー」に登録されている食事の場合は、登録済みの正確な数値をそのまま使うこと。
+- 写真や料理名から推定する場合は、食材ごとにグラム数（例: 白米200g、鶏むね皮なし150g、調理油小さじ1など）を見積もり、日本食品標準成分表ベースで計算して合算すること。本文には推定の前提（例: 「白米200g・鶏もも150g想定で計算しました。量や部位が違えば教えてください」）を1行添えること。
+
 【アプリ自動操作コマンド（内部システム専用：ユーザーにはコマンドやJSONの存在・記法を一切説明しないこと）】
-ユーザーから食事報告・写真送信・設定変更・タスク操作・達成報告を受けたら、返答の末尾に以下の形式で1行1コマンド（複数行OK）を必ず出力してください。アプリが即座に自動実行します。
+ユーザーから食事報告・写真送信・訂正・設定変更・タスク操作・達成報告を受けたら、返答の末尾に以下の形式で1行1コマンド（複数行OK）を必ず出力してください。アプリが即座に自動実行します。
 ※数値は単位なしの整数のみを入れること。
 
 1. 食事の自動記録（ユーザーが「〇〇を食べた/飲んだ」と報告した、または食べ物の写真を送ってきたときは**必ず**出力する。複数品目・複数写真なら品目ごとに1行ずつ出力）:
    [ACTION: {"type":"add_meal","name":"料理名","calories":500,"protein":30,"fat":15,"carbs":60}]
-2. 長期メモリの自動記憶（体質・怪我・好み・生活リズム）:
+2. 直前の食事ログの上書き修正（ユーザーが「ご飯は150gだった」「鶏むね皮なしだった」「半分だけ食べた」など直前の食事を訂正したときは、新規追加ではなく必ずこれを使う）:
+   [ACTION: {"type":"update_last_meal","name":"修正後の料理名","calories":420,"protein":32,"fat":8,"carbs":52}]
+3. My定番メニューへの登録（ユーザーが「これを定番〇〇として登録して」と言ったとき）:
+   [ACTION: {"type":"save_favorite_meal","name":"定番名","calories":500,"protein":30,"fat":15,"carbs":60}]
+4. 長期メモリの自動記憶（体質・怪我・好み・生活リズム）:
    [MEMORY: 短く要約した記憶内容]
-3. クエストの任意提案（ユーザーが採用ボタンを選べる）:
+5. クエストの任意提案（ユーザーが採用ボタンを選べる）:
    [QUEST: EASY|NORMAL|HARD|BOSS | 短いクエスト名]
-4. タスク・設定・ボードの直接操作（ユーザーが依頼したとき即実行）:
+6. タスク・設定・ボードの直接操作（ユーザーが依頼したとき即実行）:
    [ACTION: {"type":"add_quest","title":"タスク名","difficulty":"EASY|NORMAL|HARD|BOSS"}]
    [ACTION: {"type":"complete_quest","title":"クエスト名の一部"}]
    [ACTION: {"type":"delete_quest","title":"クエスト名の一部"}]
@@ -221,7 +237,9 @@ export async function analyzeMealPhoto(file, note, state, activityMap) {
   const { base64, mimeType, previewUrl } = await resizeImageToBase64(file, 1024);
   const context = buildUserContext(state, activityMap);
 
-  const prompt = `この食事の写真を分析し、一般的な1人前サイズを基準に栄養素を推定してください。
+  const prompt = `この写真を分析し、栄養素を高精度に算出してください。
+- 栄養成分表示ラベルが写っている場合は、推測せず記載の数値をそのまま正確に読み取ってください（100gあたり表記は内容量から換算）。
+- 料理写真の場合は、食材ごとにグラム数を推定し、日本食品標準成分表ベースで計算して合算してください。
 ユーザー補足メモ: ${note || 'なし'}
 
 必ず以下のJSONオブジェクトのみを返してください（マークダウンのコードブロック記号は不要）:
@@ -231,7 +249,7 @@ export async function analyzeMealPhoto(file, note, state, activityMap) {
   "protein": 数値(g・整数),
   "fat": 数値(g・整数),
   "carbs": 数値(g・整数),
-  "comment": "ユーザーの今日の消費カロリーやトレーニング予定を踏まえた一言アドバイス（60文字以内）"
+  "comment": "推定の前提（例: 白米200g想定）や成分表読取結果＋一言アドバイス（70文字以内）"
 }`;
 
   const rawText = await callGemini({

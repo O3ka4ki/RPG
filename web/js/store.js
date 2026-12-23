@@ -53,6 +53,7 @@ class RpgStore {
             routineCompletions: parsed.routineCompletions || {},
             claimedActivity: parsed.claimedActivity || {},
             meals: parsed.meals || {},
+            favoriteMeals: Array.isArray(parsed.favoriteMeals) ? parsed.favoriteMeals : [],
             chatHistory: Array.isArray(parsed.chatHistory) ? parsed.chatHistory : []
           };
         }
@@ -119,6 +120,7 @@ class RpgStore {
               routineCompletions: remote.routineCompletions || {},
               claimedActivity: remote.claimedActivity || {},
               meals: remote.meals || {},
+              favoriteMeals: Array.isArray(remote.favoriteMeals) ? remote.favoriteMeals : [],
               chatHistory: Array.isArray(remote.chatHistory) ? remote.chatHistory : []
             };
             localStorage.setItem(LOCAL_KEY, JSON.stringify(this.state));
@@ -522,6 +524,49 @@ class RpgStore {
   deleteMeal(dateKey, mealId) {
     if (!this.state.meals?.[dateKey]) return;
     this.state.meals[dateKey] = this.state.meals[dateKey].filter((m) => m.id !== mealId);
+    this.commit();
+  }
+
+  updateLastMeal(patch, dateKey = formatLocalDate()) {
+    const list = this.state.meals?.[dateKey];
+    if (!Array.isArray(list) || list.length === 0) {
+      return this.addMeal(patch, dateKey);
+    }
+    const target = list[0]; // 最新の食事（unshiftで先頭）
+    target.name = patch.name ? String(patch.name).trim() : target.name;
+    if (patch.calories !== undefined) target.calories = Math.max(0, Math.round(Number(patch.calories)));
+    if (patch.protein !== undefined) target.protein = Math.max(0, Math.round(Number(patch.protein)));
+    if (patch.fat !== undefined) target.fat = Math.max(0, Math.round(Number(patch.fat)));
+    if (patch.carbs !== undefined) target.carbs = Math.max(0, Math.round(Number(patch.carbs)));
+    this.commit();
+    return target;
+  }
+
+  saveFavoriteMeal(meal) {
+    if (!Array.isArray(this.state.favoriteMeals)) this.state.favoriteMeals = [];
+    const name = String(meal.name || '').trim();
+    if (!name) return null;
+    const entry = {
+      id: `fav_${Date.now()}`,
+      name,
+      calories: Math.max(0, Math.round(Number(meal.calories || 0))),
+      protein: Math.max(0, Math.round(Number(meal.protein || 0))),
+      fat: Math.max(0, Math.round(Number(meal.fat || 0))),
+      carbs: Math.max(0, Math.round(Number(meal.carbs || 0)))
+    };
+    const existingIdx = this.state.favoriteMeals.findIndex((f) => f.name.toLowerCase() === name.toLowerCase());
+    if (existingIdx >= 0) {
+      this.state.favoriteMeals[existingIdx] = { ...this.state.favoriteMeals[existingIdx], ...entry, id: this.state.favoriteMeals[existingIdx].id };
+    } else {
+      this.state.favoriteMeals.unshift(entry);
+    }
+    this.commit();
+    return entry;
+  }
+
+  deleteFavoriteMeal(favId) {
+    if (!Array.isArray(this.state.favoriteMeals)) return;
+    this.state.favoriteMeals = this.state.favoriteMeals.filter((f) => f.id !== favId);
     this.commit();
   }
 
