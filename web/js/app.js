@@ -1657,10 +1657,26 @@ function setupEvents() {
       const res = await sendCoachChat(trimmed, filesToSend, store.state, activityMap, priorHistory, calendarService.events);
       aiBusy = false;
 
-      // AIが抽出した食事・長期メモリ・各種アクションをそのまま自動でアプリへ実行！
+      // AIが抽出したアクションを先に実行（delete_meal / update_meal を先に処理してから add_meal）
       const todayKey = formatLocalDate();
+      const executedLogs = [];
+      for (const act of res.autoActions || []) {
+        const logMsg = await executeAiAction(act);
+        if (logMsg) executedLogs.push(logMsg);
+      }
+
+      // 食事の新規自動記録（直近に記録済みの同一メニューの重複登録を自動ブロック）
       const recordedMeals = [];
       for (const meal of res.autoMeals || []) {
+        const existingToday = store.getMealsForDate(todayKey);
+        const normName = String(meal.name || '').trim().toLowerCase();
+        const isDuplicate = existingToday.some((ex) => {
+          const exName = String(ex.name || '').trim().toLowerCase();
+          const sameName = exName === normName;
+          const similarKcal = Math.abs(Number(ex.calories || 0) - Number(meal.calories || 0)) <= 20;
+          return sameName && similarKcal;
+        });
+        if (isDuplicate) continue;
         const saved = store.addMeal(meal, todayKey);
         recordedMeals.push({ ...saved, date: todayKey });
       }
@@ -1669,12 +1685,6 @@ function setupEvents() {
         if (store.addAiMemory(mem)) {
           recordedMemories.push(mem);
         }
-      }
-
-      const executedLogs = [];
-      for (const act of res.autoActions || []) {
-        const logMsg = await executeAiAction(act);
-        if (logMsg) executedLogs.push(logMsg);
       }
 
       store.appendChatMessage('model', res.text, {
@@ -1951,6 +1961,35 @@ function setupEvents() {
 async function executeAiAction(act) {
   if (!act || !act.type) return null;
   switch (act.type) {
+    case 'update_meal': {
+      const todayKey = formatLocalDate();
+      const patch = {
+        name: act.name,
+        calories: act.calories,
+        protein: act.protein,
+        fat: act.fat,
+        carbs: act.carbs
+      };
+      const updated = act.id
+        ? (store.updateMeal(todayKey, act.id, patch) || store.updateLastMeal(patch, todayKey))
+        : store.updateLastMeal(patch, todayKey);
+      return updated
+        ? `食事記録を修正: ${updated.name} (${updated.calories}kcal / P${updated.protein} F${updated.fat} C${updated.carbs})`
+        : null;
+    }
+    case 'delete_meal': {
+      const todayKey = formatLocalDate();
+      const list = store.getMealsForDate(todayKey);
+      let target = act.id ? list.find((m) => m.id === act.id) : null;
+      if (!target && act.name) {
+        const q = String(act.name).toLowerCase();
+        target = list.find((m) => String(m.name || '').toLowerCase().includes(q));
+      }
+      if (!target && list.length > 0) target = list[0];
+      if (!target) return null;
+      store.deleteMeal(todayKey, target.id);
+      return `前の食事記録を削除: ${target.name}`;
+    }
     case 'update_last_meal': {
       const updated = store.updateLastMeal({
         name: act.name,

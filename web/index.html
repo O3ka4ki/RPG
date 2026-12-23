@@ -881,7 +881,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=22"></script>
+  <script type="module" src="js/app.js?v=23"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -892,7 +892,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=22').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=23').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>
