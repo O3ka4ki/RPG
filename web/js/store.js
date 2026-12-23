@@ -527,6 +527,21 @@ class RpgStore {
     this.commit();
   }
 
+  updateMeal(dateKey, mealId, patch) {
+    const list = this.state.meals?.[dateKey];
+    if (!Array.isArray(list)) return null;
+    const target = list.find((m) => m.id === mealId);
+    if (!target) return null;
+    if (patch.name !== undefined) target.name = String(patch.name).trim() || target.name;
+    if (patch.time !== undefined) target.time = String(patch.time).trim() || target.time;
+    if (patch.calories !== undefined) target.calories = Math.max(0, Math.round(Number(patch.calories)));
+    if (patch.protein !== undefined) target.protein = Math.max(0, Math.round(Number(patch.protein)));
+    if (patch.fat !== undefined) target.fat = Math.max(0, Math.round(Number(patch.fat)));
+    if (patch.carbs !== undefined) target.carbs = Math.max(0, Math.round(Number(patch.carbs)));
+    this.commit();
+    return target;
+  }
+
   updateLastMeal(patch, dateKey = formatLocalDate()) {
     const list = this.state.meals?.[dateKey];
     if (!Array.isArray(list) || list.length === 0) {

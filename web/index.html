@@ -560,13 +560,13 @@
       <div class="sheet-handle"></div>
       <div class="sheet-header">
         <div>
-          <span class="sheet-kicker">📸 AI NUTRITION SCAN</span>
-          <h3 class="sheet-title">食事を記録</h3>
+          <span class="sheet-kicker" id="meal-sheet-kicker">AI NUTRITION SCAN</span>
+          <h3 class="sheet-title" id="meal-sheet-title">食事を記録</h3>
         </div>
         <button class="sheet-close" data-close-sheet>✕</button>
       </div>
 
-      <div class="meal-photo-actions">
+      <div class="meal-photo-actions" id="meal-photo-actions">
         <label class="btn-photo-pick">
           📷 カメラで撮る（料理 / 成分表）
           <input type="file" id="input-meal-camera" accept="image/*" capture="environment" hidden>
@@ -588,6 +588,7 @@
       </div>
 
       <form id="form-meal" class="apple-form">
+        <input type="hidden" id="input-meal-id">
         <label class="form-field">
           <span>料理名</span>
           <input type="text" id="input-meal-name" required placeholder="写真を撮ると自動入力されます（手入力もOK）">
@@ -618,7 +619,7 @@
           <input type="checkbox" id="input-meal-save-fav" style="width:auto;">
           <span>このメニューを「My定番」にも保存する</span>
         </label>
-        <button type="submit" class="btn-apple-primary">食事を記録する (+15 XP / +10 G)</button>
+        <button type="submit" class="btn-apple-primary" id="btn-meal-submit">食事を記録する (+15 XP / +10 G)</button>
       </form>
     </div>
   </div>
@@ -810,7 +811,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=12"></script>
+  <script type="module" src="js/app.js?v=13"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -821,7 +822,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=12').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=13').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>

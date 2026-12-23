@@ -37,6 +37,7 @@ let aiBusy = false;
 let editingChatIndex = null;
 let submitAiPromptRef = null;
 let renderAiAttachmentsRef = null;
+let openMealSheetRef = null;
 
 function haptic(ms = 14) {
   if (navigator.vibrate) {
@@ -475,7 +476,7 @@ function renderNutritionSection(state) {
       .map(
         (m) => `
           <div class="row-tile">
-            <div class="row-tile-left">
+            <div class="row-tile-left" data-edit-meal="${m.id}" style="cursor:pointer; flex:1;" title="タップして編集">
               <span class="row-tile-icon">🍽️</span>
               <div>
                 <div class="row-tile-title">${escapeHtml(m.name)}</div>
@@ -923,6 +924,16 @@ function setupEvents() {
       return;
     }
 
+    const editMealTile = e.target.closest('[data-edit-meal]');
+    if (editMealTile) {
+      const target = store.getMealsForDate(formatLocalDate()).find((m) => m.id === editMealTile.dataset.editMeal);
+      if (target) {
+        haptic(10);
+        openMealSheetRef?.(target);
+      }
+      return;
+    }
+
     const acceptQuestBtn = e.target.closest('[data-accept-ai-quest]');
     if (acceptQuestBtn) {
       const idx = Number(acceptQuestBtn.dataset.acceptAiQuest);
@@ -1191,16 +1202,33 @@ function setupEvents() {
   // ========================================================================
   // MEAL CAMERA & NUTRITION SHEET
   // ========================================================================
-  const openMealSheet = () => {
+  const openMealSheet = (editingMeal = null) => {
     document.getElementById('form-meal').reset();
     document.getElementById('meal-preview-wrap').style.display = 'none';
     document.getElementById('meal-ai-comment-box').style.display = 'none';
     document.getElementById('input-meal-comment').value = '';
-    renderFavoriteMeals(store.state);
+    const isEdit = Boolean(editingMeal && editingMeal.id);
+    document.getElementById('input-meal-id').value = isEdit ? editingMeal.id : '';
+    document.getElementById('meal-sheet-kicker').textContent = isEdit ? 'EDIT MEAL' : 'AI NUTRITION SCAN';
+    document.getElementById('meal-sheet-title').textContent = isEdit ? '食事記録を編集' : '食事を記録';
+    document.getElementById('btn-meal-submit').textContent = isEdit ? '変更を保存する' : '食事を記録する (+15 XP / +10 G)';
+    document.getElementById('meal-photo-actions').style.display = isEdit ? 'none' : 'grid';
+
+    if (isEdit) {
+      document.getElementById('fav-meals-section').style.display = 'none';
+      document.getElementById('input-meal-name').value = editingMeal.name || '';
+      document.getElementById('input-meal-kcal').value = editingMeal.calories ?? 0;
+      document.getElementById('input-meal-p').value = editingMeal.protein ?? 0;
+      document.getElementById('input-meal-f').value = editingMeal.fat ?? 0;
+      document.getElementById('input-meal-c').value = editingMeal.carbs ?? 0;
+    } else {
+      renderFavoriteMeals(store.state);
+    }
     openSheet('sheet-meal');
   };
-  document.getElementById('btn-open-meal-sheet').addEventListener('click', openMealSheet);
-  document.getElementById('btn-add-meal-inline').addEventListener('click', openMealSheet);
+  openMealSheetRef = openMealSheet;
+  document.getElementById('btn-open-meal-sheet').addEventListener('click', () => openMealSheet(null));
+  document.getElementById('btn-add-meal-inline').addEventListener('click', () => openMealSheet(null));
 
   const handleMealPhotoPick = async (file) => {
     if (!file) return;
@@ -1251,6 +1279,7 @@ function setupEvents() {
 
   document.getElementById('form-meal').addEventListener('submit', (e) => {
     e.preventDefault();
+    const editingId = document.getElementById('input-meal-id').value;
     const mealData = {
       name: document.getElementById('input-meal-name').value,
       calories: document.getElementById('input-meal-kcal').value,
@@ -1259,13 +1288,20 @@ function setupEvents() {
       carbs: document.getElementById('input-meal-c').value,
       comment: document.getElementById('input-meal-comment').value
     };
-    const added = store.addMeal(mealData);
     if (document.getElementById('input-meal-save-fav')?.checked) {
       store.saveFavoriteMeal(mealData);
     }
-    closeAllSheets();
-    haptic(25);
-    showToast(`${added.name} (${added.calories}kcal) を記録しました (+15 XP)`);
+    if (editingId) {
+      const updated = store.updateMeal(formatLocalDate(), editingId, mealData);
+      closeAllSheets(false);
+      haptic(20);
+      if (updated) showToast(`${updated.name} (${updated.calories}kcal) を更新しました`);
+    } else {
+      const added = store.addMeal(mealData);
+      closeAllSheets(false);
+      haptic(25);
+      showToast(`${added.name} (${added.calories}kcal) を記録しました (+15 XP)`);
+    }
   });
 
   const resetFavForm = () => {
