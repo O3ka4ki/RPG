@@ -72,8 +72,12 @@ export function resizeImageToBase64(file, maxDim = 1024) {
  * 現在のRPGステータス・過去7日間の動き・今日の食事をシステムコンテキスト化
  */
 export function buildUserContext(state, activityMap, calendarEvents = []) {
-  const todayStr = formatLocalDate();
-  const nowIso = new Date().toISOString();
+  const now = new Date();
+  const todayStr = formatLocalDate(now);
+  const nowHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const weekdayNames = ['日', '月', '火', '水', '木', '金', '土'];
+  const nowLocalStr = `${todayStr} (${weekdayNames[now.getDay()]}) ${nowHHMM} (JST +09:00)`;
+  const nowMs = now.getTime();
   const todayAct = activityMap[todayStr] || {};
   const dates = getLastNDates(7);
   const weekLines = dates.map((d) => {
@@ -106,10 +110,18 @@ export function buildUserContext(state, activityMap, calendarEvents = []) {
           .slice(0, 30)
           .map((ev) => {
             const tag = ev.calendarName ? `[${ev.calendarName}] ` : '';
-            if (ev.allDay) return `  - ${ev.start} [終日] ${tag}${ev.summary}`;
+            if (ev.allDay) {
+              const rel = ev.start < todayStr ? '[終了済み]' : ev.start === todayStr ? '[今日・終日]' : '[これから]';
+              return `  - ${rel} ${ev.start} ${tag}${ev.summary}`;
+            }
+            const startMs = ev.start ? new Date(ev.start).getTime() : NaN;
+            const endMs = ev.end ? new Date(ev.end).getTime() : startMs;
+            let rel = '[これから]';
+            if (!Number.isNaN(endMs) && endMs <= nowMs) rel = '[終了済み]';
+            else if (!Number.isNaN(startMs) && startMs <= nowMs && nowMs < endMs) rel = '[進行中]';
             const s = ev.start ? ev.start.slice(0, 16).replace('T', ' ') : '';
             const e = ev.end ? ev.end.slice(11, 16) : '';
-            return `  - ${s}〜${e} ${tag}${ev.summary}`;
+            return `  - ${rel} ${s}〜${e} ${tag}${ev.summary}`;
           })
           .join('\n')
       : '  - 未連携または予定なし';
@@ -174,7 +186,12 @@ export function buildUserContext(state, activityMap, calendarEvents = []) {
 ${personaObj.instruction}
 これまでの会話の流れを自然に汲み取り、スマホ画面でも読みやすく日本語で簡潔・具体的に回答してください。絵文字は使わず、クリーンで見やすい文章にしてください。${customRule}
 
-【ユーザー最新データ (${todayStr})】
+【時間・スケジュール認識ルール】
+- 現在の正確なローカル時刻は「${nowLocalStr}」です。
+- 会話の中で現在時刻をいちいち読み上げたり報告する必要はありません（聞かれたときだけ答える）。
+- 必ず現在時刻を基準に、[終了済み]・[進行中]・[これから] の予定を正確に区別してから提案してください。[終了済み]の予定をこれからの予定のように扱ってはいけません。
+
+【ユーザー最新データ (${nowLocalStr})】
 - ユーザー名: ${state.player.name} (連続活動 ${state.player.streak?.current || 0}日)
 - 体格・目標: ${bodyLine}
 - 覚えておくべき長期メモリ（怪我・好み・生活リズムなど）:
@@ -197,7 +214,7 @@ ${mealLines}
 ${favMealLines}
 - 今日の曜日ルーティーン (${todayRoutine?.fullDay}, day=${todayDow}): ${todayRoutine?.title} [${routineDone ? '完了済み' : '未完了'}]
 - 週間ルーティーン一覧: ${weeklyRoutineSummary}
-- Googleカレンダー予定（今日〜7日先 / 現在時刻参考: ${nowIso}）:
+- Googleカレンダー予定（今日〜7日先 / 現在時刻基準で分類済み）:
 ${calLines}
 - 現在のタスク一覧:
 ${questLines}
