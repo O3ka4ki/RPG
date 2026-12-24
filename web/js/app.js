@@ -237,42 +237,21 @@ function renderActivitySection(state) {
   const distKm = (Number(today.distanceMeters || 0) / 1000).toFixed(2);
   const totalKcal = Math.round(Number(today.totalCaloriesKcal || 0)) + manualTotals.activeCalories;
 
-  // Linear Activity Meters (Move / Exercise / Steps)
+  // Google-Colored 2-Ring Activity (r=72 -> 452.39, r=48 -> 301.59)
   const moveRatio = activeKcal / Math.max(1, goals.activeCalories);
-  const exRatio = exMin / Math.max(1, goals.exerciseMinutes);
   const stepsRatio = steps / Math.max(1, goals.steps);
 
-  const movePct = Math.round(moveRatio * 100);
-  const exPct = Math.round(exRatio * 100);
-  const stepsPct = Math.round(stepsRatio * 100);
-  const overallPct = Math.round(
-    ((Math.min(1, moveRatio) + Math.min(1, exRatio) + Math.min(1, stepsRatio)) / 3) * 100
-  );
+  setRingProgress('ring-move', 452.39, moveRatio);
+  setRingProgress('ring-steps', 301.59, stepsRatio);
 
-  const setBar = (barId, pctId, rowId, pct) => {
-    const bar = document.getElementById(barId);
-    const pctEl = document.getElementById(pctId);
-    const row = document.getElementById(rowId);
-    if (bar) bar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
-    if (pctEl) pctEl.textContent = `${pct}%`;
-    if (row) row.classList.toggle('is-done', pct >= 100);
-  };
-  setBar('bar-move', 'pct-active-kcal', 'meter-row-move', movePct);
-  setBar('bar-ex', 'pct-ex-min', 'meter-row-ex', exPct);
-  setBar('bar-steps', 'pct-steps', 'meter-row-steps', stepsPct);
-
-  const overallEl = document.getElementById('val-activity-overall');
-  if (overallEl) {
-    overallEl.textContent = `${overallPct}%`;
-    overallEl.classList.toggle('is-complete', overallPct >= 100);
-  }
-
-  document.getElementById('val-active-kcal').textContent = activeKcal.toLocaleString('ja-JP');
-  document.getElementById('goal-active-kcal').textContent = goals.activeCalories.toLocaleString('ja-JP');
-  document.getElementById('val-ex-min').textContent = exMin.toLocaleString('ja-JP');
-  document.getElementById('goal-ex-min').textContent = goals.exerciseMinutes;
-  document.getElementById('val-steps').textContent = steps.toLocaleString('ja-JP');
-  document.getElementById('goal-steps').textContent = goals.steps.toLocaleString('ja-JP');
+  const valActiveEl = document.getElementById('val-active-kcal');
+  const goalActiveEl = document.getElementById('goal-active-kcal');
+  const valStepsEl = document.getElementById('val-steps');
+  const goalStepsEl = document.getElementById('goal-steps');
+  if (valActiveEl) valActiveEl.textContent = activeKcal.toLocaleString('ja-JP');
+  if (goalActiveEl) goalActiveEl.textContent = goals.activeCalories.toLocaleString('ja-JP');
+  if (valStepsEl) valStepsEl.textContent = steps.toLocaleString('ja-JP');
+  if (goalStepsEl) goalStepsEl.textContent = goals.steps.toLocaleString('ja-JP');
 
   document.getElementById('val-distance').textContent = distKm;
   document.getElementById('val-total-kcal').textContent = totalKcal.toLocaleString('ja-JP');

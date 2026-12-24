@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/style.css?v=33">
+  <link rel="stylesheet" href="css/style.css?v=34">
 </head>
 <body>
 
@@ -62,13 +62,10 @@
         <button type="button" class="date-nav-btn" id="btn-summary-next-day" aria-label="次の日" disabled>›</button>
       </div>
 
-      <!-- Activity Progress Card (Clean Linear Meters) -->
+      <!-- Activity 2-Ring Card (Google Colors: Move + Steps) -->
       <section class="apple-card rings-card">
         <div class="card-header-row">
-          <div class="activity-title-group">
-            <h2 class="card-title">アクティビティ</h2>
-            <span class="activity-overall-pill tabular" id="val-activity-overall">0%</span>
-          </div>
+          <h2 class="card-title">アクティビティ</h2>
           <div class="card-header-actions">
             <button class="text-btn" id="btn-edit-goals">目標編集</button>
             <button class="icon-circle-btn" id="btn-refresh-activity" title="最新データを再取得">
@@ -77,46 +74,24 @@
           </div>
         </div>
 
-        <div class="activity-meters">
-          <div class="act-meter-item" id="meter-row-move">
-            <div class="act-meter-head">
-              <span class="act-meter-name"><span class="act-meter-dot dot-move"></span>ムーブ</span>
-              <div class="act-meter-nums tabular">
-                <strong id="val-active-kcal">0</strong>
-                <span class="act-meter-goal">/ <span id="goal-active-kcal">450</span> kcal</span>
-                <span class="act-meter-pct color-move" id="pct-active-kcal">0%</span>
-              </div>
-            </div>
-            <div class="act-meter-track">
-              <div class="act-meter-fill fill-move" id="bar-move" style="width: 0%;"></div>
-            </div>
+        <div class="rings-layout">
+          <div class="rings-svg-wrap">
+            <svg viewBox="0 0 180 180" class="rings-svg" id="activity-rings-svg">
+              <circle cx="90" cy="90" r="72" class="ring-bg ring-g-move-bg"/>
+              <circle cx="90" cy="90" r="72" class="ring-fg ring-g-move" id="ring-move" stroke-dasharray="452.39" stroke-dashoffset="452.39"/>
+              <circle cx="90" cy="90" r="48" class="ring-bg ring-g-steps-bg"/>
+              <circle cx="90" cy="90" r="48" class="ring-fg ring-g-steps" id="ring-steps" stroke-dasharray="301.59" stroke-dashoffset="301.59"/>
+            </svg>
           </div>
 
-          <div class="act-meter-item" id="meter-row-ex">
-            <div class="act-meter-head">
-              <span class="act-meter-name"><span class="act-meter-dot dot-ex"></span>エクササイズ</span>
-              <div class="act-meter-nums tabular">
-                <strong id="val-ex-min">0</strong>
-                <span class="act-meter-goal">/ <span id="goal-ex-min">60</span> 分</span>
-                <span class="act-meter-pct color-ex" id="pct-ex-min">0%</span>
-              </div>
+          <div class="rings-stats rings-stats-2">
+            <div class="ring-stat-item">
+              <span class="ring-stat-label color-g-blue">ムーブ</span>
+              <div class="ring-stat-val tabular"><strong id="val-active-kcal">0</strong><span class="ring-stat-goal">/<span id="goal-active-kcal">450</span> kcal</span></div>
             </div>
-            <div class="act-meter-track">
-              <div class="act-meter-fill fill-ex" id="bar-ex" style="width: 0%;"></div>
-            </div>
-          </div>
-
-          <div class="act-meter-item" id="meter-row-steps">
-            <div class="act-meter-head">
-              <span class="act-meter-name"><span class="act-meter-dot dot-steps"></span>ステップ</span>
-              <div class="act-meter-nums tabular">
-                <strong id="val-steps">0</strong>
-                <span class="act-meter-goal">/ <span id="goal-steps">8,000</span> 歩</span>
-                <span class="act-meter-pct color-steps" id="pct-steps">0%</span>
-              </div>
-            </div>
-            <div class="act-meter-track">
-              <div class="act-meter-fill fill-steps" id="bar-steps" style="width: 0%;"></div>
+            <div class="ring-stat-item">
+              <span class="ring-stat-label color-g-green">ステップ</span>
+              <div class="ring-stat-val tabular"><strong id="val-steps">0</strong><span class="ring-stat-goal">/<span id="goal-steps">8,000</span> 歩</span></div>
             </div>
           </div>
         </div>
@@ -548,15 +523,12 @@
       </div>
       <form id="form-goals" class="apple-form">
         <label class="form-field">
-          <span class="color-move">ムーブ目標（アクティブ消費 kcal）</span>
+          <span class="color-g-blue">ムーブ目標（アクティブ消費 kcal）</span>
           <input type="number" id="input-goal-kcal" min="100" max="2000" step="10" required>
         </label>
+        <input type="hidden" id="input-goal-ex" value="60">
         <label class="form-field">
-          <span class="color-ex">エクササイズ目標（分）</span>
-          <input type="number" id="input-goal-ex" min="10" max="300" step="5" required>
-        </label>
-        <label class="form-field">
-          <span class="color-steps">ステップ目標（歩数）</span>
+          <span class="color-g-green">ステップ目標（歩数）</span>
           <input type="number" id="input-goal-steps" min="1000" max="30000" step="500" required>
         </label>
         <button type="submit" class="btn-apple-primary">目標を更新</button>
@@ -1054,7 +1026,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=33"></script>
+  <script type="module" src="js/app.js?v=34"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -1065,7 +1037,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=33').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=34').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>

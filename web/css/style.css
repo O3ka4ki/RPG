@@ -2875,3 +2875,32 @@ html, body {
 .act-meter-item.is-done .act-meter-fill {
   box-shadow: 0 0 10px rgba(255, 255, 255, 0.22);
 }
+
+/* Google-Colored 2-Ring Activity Styles (Move = Blue, Steps = Green) */
+.ring-g-move-bg {
+  stroke: rgba(66, 133, 244, 0.20);
+  stroke-width: 17;
+}
+.ring-g-move {
+  stroke: #4285F4;
+  stroke-width: 17;
+  filter: drop-shadow(0 0 6px rgba(66, 133, 244, 0.45));
+}
+.ring-g-steps-bg {
+  stroke: rgba(52, 168, 83, 0.20);
+  stroke-width: 17;
+}
+.ring-g-steps {
+  stroke: #34A853;
+  stroke-width: 17;
+  filter: drop-shadow(0 0 6px rgba(52, 168, 83, 0.45));
+}
+.color-g-blue { color: #8AB4F8; }
+.color-g-green { color: #81C995; }
+
+.rings-stats-2 {
+  gap: 16px;
+}
+.rings-stats-2 .ring-stat-val strong {
+  font-size: 1.45rem;
+}
