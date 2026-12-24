@@ -176,6 +176,23 @@ export function buildUserContext(state, activityMap, calendarEvents = []) {
     .join(', ');
 
   const profile = state.aiProfile || {};
+  const pfcRatio = state.pfcRatio || { p: 20, f: 25, c: 55, calorieOffset: 0 };
+  const ratioP = Number(pfcRatio.p) || 20;
+  const ratioF = Number(pfcRatio.f) || 25;
+  const ratioC = Number(pfcRatio.c) || (100 - ratioP - ratioF);
+  const calOffset = Number(pfcRatio.calorieOffset || 0);
+  const weightKg = Number(profile.weightKg || 0);
+  const baseBurnKcal = effectiveTotalKcal > 0 ? effectiveTotalKcal : (weightKg > 0 ? Math.round(weightKg * 30) : 2000);
+  const targetIntakeKcal = Math.max(1000, baseBurnKcal + calOffset);
+  const targetP = Math.max(1, Math.round((targetIntakeKcal * (ratioP / 100)) / 4));
+  const targetF = Math.max(1, Math.round((targetIntakeKcal * (ratioF / 100)) / 9));
+  const targetC = Math.max(1, Math.round((targetIntakeKcal * (ratioC / 100)) / 4));
+  const remKcal = targetIntakeKcal - mealTotal.cal;
+  const remP = targetP - mealTotal.p;
+  const remF = targetF - mealTotal.f;
+  const remC = targetC - mealTotal.c;
+  const offsetLabel = calOffset === 0 ? '維持(±0)' : (calOffset < 0 ? `減量(${calOffset}kcal)` : `増量(+${calOffset}kcal)`);
+
   const personaObj = AI_PERSONAS[profile.persona] || AI_PERSONAS.partner;
   const bodyLine =
     [
@@ -218,6 +235,10 @@ ${manualWorkoutLines}
 ${weekLines.join('\n')}
 - 今日の食事合計: ${mealTotal.cal}kcal (P:${mealTotal.p}g / F:${mealTotal.f}g / C:${mealTotal.c}g)
   カロリー収支(摂取 - 総消費): ${mealTotal.cal - effectiveTotalKcal}kcal
+- ユーザー設定のPFC・カロリー目標: 比率 P${ratioP}% / F${ratioF}% / C${ratioC}% ・ 目標モード: ${offsetLabel}
+  今日の目標摂取: ${targetIntakeKcal}kcal (P:${targetP}g / F:${targetF}g / C:${targetC}g)
+  今日の残り目安: カロリー ${remKcal >= 0 ? `あと${remKcal}kcal` : `${Math.abs(remKcal)}kcal超過`} / P ${remP >= 0 ? `あと${remP}g` : `${Math.abs(remP)}g超過`} / F ${remF >= 0 ? `あと${remF}g` : `${Math.abs(remF)}g超過`} / C ${remC >= 0 ? `あと${remC}g` : `${Math.abs(remC)}g超過`}
+  ※食事提案の際は必ずこの目標比率と残りP/F/Cグラム数を踏まえ、不足栄養素を埋めつつC・Fが100%を超えないメニューを提案すること。
 - 今日の食事明細:
 ${mealLines}
 - 昨夜の睡眠時間: ${sleepSummary}
@@ -260,6 +281,7 @@ ${questLines}
    [ACTION: {"type":"complete_routine","day":${todayDow}}]
    [ACTION: {"type":"update_routine","day":0,"title":"新しいメニュー名","difficulty":"NORMAL"}]
    [ACTION: {"type":"update_goals","steps":10000,"activeCalories":500,"exerciseMinutes":60}]
+   [ACTION: {"type":"update_pfc_goal","p":30,"f":20,"c":50,"calorieOffset":-300}]
    [ACTION: {"type":"upgrade_node","title":"目標ノード名の一部"}]
    [ACTION: {"type":"add_node","title":"新目標名","category":"calisthenics|running|lifestyle|english|economy","maxLevel":3,"parentTitle":"親ノード名の一部","desc":"達成条件"}]
    [ACTION: {"type":"update_profile","name":"名前","heightCm":"172","weightKg":"65","bodyGoal":"目標","persona":"partner|kansai|science|spartan|gentle","customPrompt":"指示"}]

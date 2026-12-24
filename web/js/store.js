@@ -509,7 +509,7 @@ class RpgStore {
     this.commit();
   }
 
-  setPfcRatio({ p, f, c }) {
+  setPfcRatio({ p, f, c, calorieOffset }) {
     const np = Math.max(10, Math.min(50, Math.round(Number(p) || 20)));
     const nf = Math.max(10, Math.min(50, Math.round(Number(f) || 25)));
     const nc = Math.max(10, 100 - np - nf);
@@ -517,7 +517,12 @@ class RpgStore {
     const rp = Math.round((np / total) * 100);
     const rf = Math.round((nf / total) * 100);
     const rc = 100 - rp - rf;
-    this.state.pfcRatio = { p: rp, f: rf, c: rc };
+    const prevOffset = Number(this.state.pfcRatio?.calorieOffset || 0);
+    const nextOffset =
+      calorieOffset !== undefined
+        ? Math.max(-800, Math.min(800, Math.round(Number(calorieOffset) || 0)))
+        : prevOffset;
+    this.state.pfcRatio = { p: rp, f: rf, c: rc, calorieOffset: nextOffset };
     this.commit();
     return this.state.pfcRatio;
   }

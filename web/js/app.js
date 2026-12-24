@@ -34,6 +34,9 @@ const TAB_TITLES = {
 let currentTab = 'today';
 let activityMap = {};
 let trendMetric = 'steps'; // 'steps' | 'activeCaloriesKcal' | 'exerciseMinutes'
+let selectedSummaryDate = formatLocalDate();
+let sleepChartMode = 'week'; // 'week' | 'month'
+let calChartMode = 'week'; // 'week' | 'month'
 let selectedWeekday = new Date().getDay();
 let selectedNode = null;
 let boardController = null;
@@ -190,10 +193,32 @@ function renderPlayerCard(state) {
   if (streakEl) streakEl.textContent = state.player.streak?.current || 0;
 }
 
-function renderActivitySection(state) {
+function shiftDateKey(dateKey, deltaDays) {
+  const d = new Date(`${dateKey}T12:00:00`);
+  d.setDate(d.getDate() + deltaDays);
+  return formatLocalDate(d);
+}
+
+function renderSummaryDateBar() {
   const todayStr = formatLocalDate();
-  const today = activityMap[todayStr] || {
-    date: todayStr,
+  if (selectedSummaryDate > todayStr) selectedSummaryDate = todayStr;
+  const isToday = selectedSummaryDate === todayStr;
+  const d = new Date(`${selectedSummaryDate}T00:00:00`);
+  const label = `${d.getMonth() + 1}月${d.getDate()}日(${WEEKDAY_SHORT[d.getDay()]})`;
+
+  const labelEl = document.getElementById('summary-date-label');
+  const todayBtn = document.getElementById('btn-summary-today');
+  const nextBtn = document.getElementById('btn-summary-next-day');
+  if (labelEl) labelEl.textContent = isToday ? `今日 ・ ${label}` : label;
+  if (todayBtn) todayBtn.style.display = isToday ? 'none' : 'inline-block';
+  if (nextBtn) nextBtn.disabled = isToday;
+}
+
+function renderActivitySection(state) {
+  renderSummaryDateBar();
+  const targetDate = selectedSummaryDate;
+  const today = activityMap[targetDate] || {
+    date: targetDate,
     steps: 0,
     distanceMeters: 0,
     activeCaloriesKcal: 0,
@@ -204,8 +229,8 @@ function renderActivitySection(state) {
   };
 
   const goals = state.goals;
-  const manualTotals = store.getManualWorkoutTotals(todayStr);
-  const manualList = store.getManualWorkoutsForDate(todayStr);
+  const manualTotals = store.getManualWorkoutTotals(targetDate);
+  const manualList = store.getManualWorkoutsForDate(targetDate);
   const activeKcal = Math.round(Number(today.activeCaloriesKcal || 0)) + manualTotals.activeCalories;
   const exMin = Math.round(Number(today.exerciseMinutes || 0)) + manualTotals.exerciseMinutes;
   const steps = Math.round(Number(today.steps || 0));
@@ -427,7 +452,8 @@ function getPfcRatio(state) {
   const p = Number(r.p) || 20;
   const f = Number(r.f) || 25;
   const c = Number(r.c) || (100 - p - f);
-  return { p, f, c };
+  const calorieOffset = Number(r.calorieOffset || 0);
+  return { p, f, c, calorieOffset };
 }
 
 function calcPfcTargets(burnKcal, state, overrideRatio = null) {
@@ -435,13 +461,17 @@ function calcPfcTargets(burnKcal, state, overrideRatio = null) {
   const weightKg = Number(state?.aiProfile?.weightKg || 0);
   const isEstimated = !(burnKcal > 0);
   const baseKcal = isEstimated ? (weightKg > 0 ? Math.round(weightKg * 30) : 2000) : burnKcal;
+  const offset = Number(ratio.calorieOffset || 0);
+  const targetKcal = Math.max(1000, baseKcal + offset);
   return {
     baseKcal,
+    targetKcal,
+    offset,
     isEstimated,
     ratio,
-    protein: Math.max(1, Math.round((baseKcal * (ratio.p / 100)) / 4)),
-    fat: Math.max(1, Math.round((baseKcal * (ratio.f / 100)) / 9)),
-    carbs: Math.max(1, Math.round((baseKcal * (ratio.c / 100)) / 4))
+    protein: Math.max(1, Math.round((targetKcal * (ratio.p / 100)) / 4)),
+    fat: Math.max(1, Math.round((targetKcal * (ratio.f / 100)) / 9)),
+    carbs: Math.max(1, Math.round((targetKcal * (ratio.c / 100)) / 4))
   };
 }
 
@@ -555,12 +585,26 @@ function renderPfcDetailSheet(state = store.state, draftRatio = null) {
     btn.classList.toggle('active', pp === ratio.p && pf === ratio.f && pc === ratio.c);
   });
 
-  // 今日の総消費ベースでの目標グラム数プレビュー
-  const burn = Math.round(Number(activityMap[todayStr]?.totalCaloriesKcal || 0)) + store.getManualWorkoutTotals(todayStr).activeCalories;
+  // 今日の総消費ベースでの目標グラム数プレビュー（カロリー補正込み）
+  const offset = Number(ratio.calorieOffset || 0);
+  const rangeOff = document.getElementById('range-cal-offset');
+  const labelOff = document.getElementById('label-cal-offset');
+  if (rangeOff) rangeOff.value = offset;
+  if (labelOff) {
+    const modeStr = offset === 0 ? '維持' : offset < 0 ? '減量' : '増量';
+    labelOff.textContent = `${offset > 0 ? '+' : offset === 0 ? '±' : ''}${offset} kcal（${modeStr}）`;
+  }
+  document.querySelectorAll('[data-cal-offset]').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.calOffset) === offset);
+  });
+
+  const targetDate = selectedSummaryDate;
+  const burn = Math.round(Number(activityMap[targetDate]?.totalCaloriesKcal || 0)) + store.getManualWorkoutTotals(targetDate).activeCalories;
   const targets = calcPfcTargets(burn, state, ratio);
   const previewText = document.getElementById('pfc-target-preview-text');
   if (previewText) {
-    previewText.textContent = `目標目安 (${targets.baseKcal.toLocaleString('ja-JP')}kcal): P ${targets.protein}g / F ${targets.fat}g / C ${targets.carbs}g`;
+    const offTag = offset !== 0 ? ` (${offset > 0 ? '+' : ''}${offset})` : '';
+    previewText.textContent = `目標 ${targets.targetKcal.toLocaleString('ja-JP')}kcal${offTag}: P ${targets.protein}g / F ${targets.fat}g / C ${targets.carbs}g`;
   }
 }
 
@@ -718,11 +762,133 @@ function renderPfcTriangleSvg(containerEl, totals, targets) {
   `;
 }
 
-function renderNutritionSection(state) {
+function renderCalorieHistoryChart(state = store.state) {
+  const container = document.getElementById('cal-history-chart');
+  const summaryEl = document.getElementById('cal-chart-summary');
+  if (!container) return;
+
   const todayStr = formatLocalDate();
-  const totals = store.getMealTotals(todayStr);
-  const meals = store.getMealsForDate(todayStr);
-  const burn = Math.round(Number(activityMap[todayStr]?.totalCaloriesKcal || 0)) + store.getManualWorkoutTotals(todayStr).activeCalories;
+  if (calChartMode === 'week') {
+    const dates = getLastNDates(7);
+    const rows = dates.map((dateStr) => {
+      const intake = store.getMealTotals(dateStr).calories;
+      const burn =
+        Math.round(Number(activityMap[dateStr]?.totalCaloriesKcal || 0)) +
+        store.getManualWorkoutTotals(dateStr).activeCalories;
+      return { dateStr, intake, burn, diff: intake - burn };
+    });
+    const maxKcal = Math.max(1500, ...rows.map((r) => Math.max(r.intake, r.burn)));
+    const validDiffs = rows.filter((r) => r.intake > 0 && r.burn > 0).map((r) => r.diff);
+    const avgDiff = validDiffs.length ? Math.round(validDiffs.reduce((a, b) => a + b, 0) / validDiffs.length) : null;
+    if (summaryEl) {
+      summaryEl.textContent =
+        avgDiff !== null
+          ? `7日平均収支 ${avgDiff >= 0 ? '+' : ''}${avgDiff.toLocaleString('ja-JP')} kcal`
+          : '直近7日間 摂取 vs 総消費';
+    }
+
+    container.innerHTML = `
+      <div class="cal-dual-bars">
+        ${rows
+          .map((r) => {
+            const inH = r.intake > 0 ? Math.max(6, Math.round((r.intake / maxKcal) * 100)) : 4;
+            const bnH = r.burn > 0 ? Math.max(6, Math.round((r.burn / maxKcal) * 100)) : 4;
+            const d = new Date(`${r.dateStr}T00:00:00`);
+            const isToday = r.dateStr === todayStr;
+            const hasBoth = r.intake > 0 && r.burn > 0;
+            const diffStr = hasBoth ? `${r.diff >= 0 ? '+' : ''}${r.diff}` : '--';
+            const diffColor = hasBoth ? (r.diff <= 0 ? '#92E82A' : '#FF9F0A') : 'var(--text-tertiary)';
+            return `
+              <div class="cal-dual-col ${isToday ? 'is-today' : ''}">
+                <span class="cal-dual-diff tabular" style="color:${diffColor};">${diffStr}</span>
+                <div class="cal-dual-tracks">
+                  <div class="cal-dual-bar intake" style="height:${inH}%;"></div>
+                  <div class="cal-dual-bar burn" style="height:${bnH}%;"></div>
+                </div>
+                <span class="cal-dual-day">${WEEKDAY_SHORT[d.getDay()]}</span>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+      <div class="cal-dual-legend">
+        <span><span class="pfc-dot dot-f" style="display:inline-block; margin-right:4px;"></span>摂取 kcal</span>
+        <span><span class="pfc-dot dot-p" style="display:inline-block; margin-right:4px;"></span>総消費 kcal</span>
+      </div>
+    `;
+    return;
+  }
+
+  // Monthly Diverging Bar Chart (直近6ヶ月の1日平均収支: ゼロライン上下)
+  const now = new Date();
+  const months = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const mealDates = Object.keys(state.meals || {}).filter((k) => k.startsWith(ym));
+    const diffs = [];
+    mealDates.forEach((dk) => {
+      const intake = store.getMealTotals(dk).calories;
+      const burn =
+        Math.round(Number(activityMap[dk]?.totalCaloriesKcal || 0)) +
+        store.getManualWorkoutTotals(dk).activeCalories;
+      if (intake > 0 && burn > 0) diffs.push(intake - burn);
+    });
+    const avg = diffs.length ? Math.round(diffs.reduce((a, b) => a + b, 0) / diffs.length) : null;
+    months.push({ ym, label: `${d.getMonth() + 1}月`, avg, count: diffs.length });
+  }
+
+  if (summaryEl) summaryEl.textContent = '直近6ヶ月 1日平均カロリー収支（0基準）';
+
+  const W = 310;
+  const H = 128;
+  const padL = 18;
+  const padR = 18;
+  const midY = 64;
+  const maxHalfH = 40;
+  const maxAbs = Math.max(400, ...months.filter((m) => m.avg !== null).map((m) => Math.abs(m.avg)));
+  const colW = (W - padL - padR) / months.length;
+
+  const barsSvg = months
+    .map((m, i) => {
+      const cx = padL + colW * i + colW / 2;
+      const barW = 20;
+      const isCur = i === months.length - 1;
+      if (m.avg === null) {
+        return `
+          <text x="${cx.toFixed(1)}" y="${midY - 6}" text-anchor="middle" fill="#636366" font-size="9">--</text>
+          <text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="${isCur ? '#F5F5F7' : '#8E8E93'}" font-size="10" font-weight="700">${m.label}</text>
+        `;
+      }
+      const h = Math.max(5, (Math.abs(m.avg) / maxAbs) * maxHalfH);
+      const isMinus = m.avg <= 0;
+      const y = isMinus ? midY : midY - h;
+      const color = isMinus ? '#92E82A' : '#FF9F0A';
+      const valY = isMinus ? midY + h + 11 : midY - h - 5;
+      return `
+        <rect x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW}" height="${h.toFixed(1)}" rx="4" fill="${color}" fill-opacity="${isCur ? '0.95' : '0.72'}"/>
+        <text x="${cx.toFixed(1)}" y="${valY.toFixed(1)}" text-anchor="middle" fill="${color}" font-size="9" font-weight="700">${m.avg >= 0 ? '+' : ''}${m.avg}</text>
+        <text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="${isCur ? '#F5F5F7' : '#8E8E93'}" font-size="10" font-weight="700">${m.label}</text>
+      `;
+    })
+    .join('');
+
+  container.innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block; margin-top:4px;" role="img" aria-label="月間平均カロリー収支グラフ">
+      <line x1="${padL}" y1="${midY}" x2="${W - padR}" y2="${midY}" stroke="rgba(255,255,255,0.28)" stroke-width="1" stroke-dasharray="3 3"/>
+      <text x="${W - 2}" y="${midY + 3}" text-anchor="end" fill="#8E8E93" font-size="8.5" font-weight="700">0</text>
+      ${barsSvg}
+    </svg>
+  `;
+}
+
+function renderNutritionSection(state) {
+  const targetDate = selectedSummaryDate;
+  const todayStr = formatLocalDate();
+  const isToday = targetDate === todayStr;
+  const totals = store.getMealTotals(targetDate);
+  const meals = store.getMealsForDate(targetDate);
+  const burn = Math.round(Number(activityMap[targetDate]?.totalCaloriesKcal || 0)) + store.getManualWorkoutTotals(targetDate).activeCalories;
   const targets = calcPfcTargets(burn, state);
 
   document.getElementById('val-intake-kcal').textContent = totals.calories.toLocaleString('ja-JP');
@@ -742,6 +908,18 @@ function renderNutritionSection(state) {
 
   const countPill = document.getElementById('meal-count-pill');
   if (countPill) countPill.textContent = `${meals.length}件 ›`;
+
+  const detailTitle = document.getElementById('meal-detail-title');
+  if (detailTitle) {
+    if (isToday) {
+      detailTitle.textContent = '今日の食事一覧';
+    } else {
+      const d = new Date(`${targetDate}T00:00:00`);
+      detailTitle.textContent = `${d.getMonth() + 1}月${d.getDate()}日(${WEEKDAY_SHORT[d.getDay()]})の食事一覧`;
+    }
+  }
+
+  renderCalorieHistoryChart(state);
 
   const listEl = document.getElementById('meal-list');
   if (!meals.length) {
@@ -1078,7 +1256,11 @@ function renderSleepDetail(state = store.state) {
   if (cntEl) cntEl.textContent = `記録 ${recorded.length}日`;
 
   const barsEl = document.getElementById('sleep-week-bars');
-  if (barsEl) {
+  const monthChartEl = document.getElementById('sleep-month-chart');
+  if (barsEl) barsEl.style.display = sleepChartMode === 'week' ? 'grid' : 'none';
+  if (monthChartEl) monthChartEl.style.display = sleepChartMode === 'month' ? 'block' : 'none';
+
+  if (barsEl && sleepChartMode === 'week') {
     const maxMins = Math.max(480, ...minsList);
     barsEl.innerHTML = dates
       .map((dateStr, i) => {
@@ -1096,6 +1278,77 @@ function renderSleepDetail(state = store.state) {
         `;
       })
       .join('');
+  }
+
+  if (monthChartEl && sleepChartMode === 'month') {
+    const now = new Date();
+    const months = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const vals = Object.values(logs)
+        .filter((x) => x && String(x.date || '').startsWith(ym) && Number(x.durationMinutes) > 0)
+        .map((x) => Number(x.durationMinutes) / 60);
+      const avgHrs = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+      months.push({ label: `${d.getMonth() + 1}月`, avg: avgHrs, count: vals.length });
+    }
+    const validHrs = months.filter((m) => m.avg !== null).map((m) => m.avg);
+    const minH = Math.max(3, Math.floor(Math.min(5.5, ...(validHrs.length ? validHrs : [6]))));
+    const maxH = Math.ceil(Math.max(8.5, ...(validHrs.length ? validHrs : [8])));
+    const spanH = Math.max(1, maxH - minH);
+
+    const W = 320;
+    const H = 132;
+    const padL = 22;
+    const padR = 22;
+    const padT = 22;
+    const padB = 24;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const yFor = (h) => padT + ((maxH - h) / spanH) * plotH;
+    const xFor = (i) => padL + (months.length > 1 ? (plotW * i) / (months.length - 1) : plotW / 2);
+
+    const pts = months.map((m, i) => ({
+      ...m,
+      x: xFor(i),
+      y: m.avg !== null ? yFor(m.avg) : null
+    }));
+    const validPts = pts.filter((p) => p.y !== null);
+    const linePoints = validPts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+    const areaPoints =
+      validPts.length >= 2
+        ? `${validPts[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} ${linePoints} ${validPts[validPts.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)}`
+        : '';
+
+    const y7h = yFor(7.0);
+    const dotsSvg = pts
+      .map((p, i) => {
+        const isCur = i === pts.length - 1;
+        const labelSvg = `<text x="${p.x.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="${isCur ? '#F5F5F7' : '#8E8E93'}" font-size="10" font-weight="700">${p.label}</text>`;
+        if (p.y === null) return labelSvg;
+        return `
+          ${labelSvg}
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isCur ? 4.5 : 3.5}" fill="#BF5AF2" stroke="#1C1C1E" stroke-width="1.5"/>
+          <text x="${p.x.toFixed(1)}" y="${(p.y - 8).toFixed(1)}" text-anchor="middle" fill="${isCur ? '#F5F5F7' : '#D1D1D6'}" font-size="9.5" font-weight="700">${p.avg.toFixed(1)}h</text>
+        `;
+      })
+      .join('');
+
+    monthChartEl.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;" role="img" aria-label="月間平均睡眠時間の推移グラフ">
+        <defs>
+          <linearGradient id="sleepAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#BF5AF2" stop-opacity="0.34"/>
+            <stop offset="100%" stop-color="#BF5AF2" stop-opacity="0.02"/>
+          </linearGradient>
+        </defs>
+        <line x1="${padL}" y1="${y7h.toFixed(1)}" x2="${W - padR}" y2="${y7h.toFixed(1)}" stroke="rgba(146,232,42,0.5)" stroke-width="1" stroke-dasharray="4 3"/>
+        <text x="${W - 2}" y="${(y7h + 3).toFixed(1)}" text-anchor="end" fill="#92E82A" font-size="8.5" font-weight="700">7h</text>
+        ${areaPoints ? `<polygon points="${areaPoints}" fill="url(#sleepAreaGrad)"/>` : ''}
+        ${validPts.length >= 2 ? `<polyline points="${linePoints}" fill="none" stroke="#BF5AF2" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+        ${dotsSvg}
+      </svg>
+    `;
   }
 
   const listEl = document.getElementById('sleep-history-list');
@@ -1430,14 +1683,14 @@ function setupEvents() {
 
     const delMealBtn = e.target.closest('[data-delete-meal]');
     if (delMealBtn) {
-      store.deleteMeal(formatLocalDate(), delMealBtn.dataset.deleteMeal);
+      store.deleteMeal(selectedSummaryDate, delMealBtn.dataset.deleteMeal);
       showToast('食事記録を削除しました');
       return;
     }
 
     const editMealTile = e.target.closest('[data-edit-meal]');
     if (editMealTile) {
-      const target = store.getMealsForDate(formatLocalDate()).find((m) => m.id === editMealTile.dataset.editMeal);
+      const target = store.getMealsForDate(selectedSummaryDate).find((m) => m.id === editMealTile.dataset.editMeal);
       if (target) {
         haptic(10);
         openMealSheetRef?.(target);
@@ -1513,7 +1766,7 @@ function setupEvents() {
     if (quickFavBtn) {
       const fav = (store.state.favoriteMeals || []).find((f) => f.id === quickFavBtn.dataset.quickFavMeal);
       if (fav) {
-        store.addMeal(fav);
+        store.addMeal(fav, selectedSummaryDate);
         closeAllSheets(false);
         haptic(20);
         showToast(`${fav.name} (${fav.calories}kcal) を記録しました`);
@@ -1562,7 +1815,7 @@ function setupEvents() {
 
     const delMwBtn = e.target.closest('[data-delete-mw]');
     if (delMwBtn) {
-      store.deleteManualWorkout(formatLocalDate(), delMwBtn.dataset.deleteMw);
+      store.deleteManualWorkout(selectedSummaryDate, delMwBtn.dataset.deleteMw);
       showToast('活動補正を削除しました');
     }
   });
@@ -1776,13 +2029,73 @@ function setupEvents() {
     });
   }
 
+  // Summary date navigation (Today & Past Days)
+  document.getElementById('btn-summary-prev-day')?.addEventListener('click', () => {
+    haptic(10);
+    selectedSummaryDate = shiftDateKey(selectedSummaryDate, -1);
+    renderActivitySection(store.state);
+    renderNutritionSection(store.state);
+  });
+  document.getElementById('btn-summary-next-day')?.addEventListener('click', () => {
+    const todayStr = formatLocalDate();
+    if (selectedSummaryDate >= todayStr) return;
+    haptic(10);
+    selectedSummaryDate = shiftDateKey(selectedSummaryDate, 1);
+    if (selectedSummaryDate > todayStr) selectedSummaryDate = todayStr;
+    renderActivitySection(store.state);
+    renderNutritionSection(store.state);
+  });
+  document.getElementById('btn-summary-today')?.addEventListener('click', () => {
+    haptic(10);
+    selectedSummaryDate = formatLocalDate();
+    renderActivitySection(store.state);
+    renderNutritionSection(store.state);
+  });
+
+  // Calorie history chart mode switch (7-day / Monthly Balance)
+  document.getElementById('cal-chart-mode-switch')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-cal-mode]');
+    if (!btn) return;
+    calChartMode = btn.dataset.calMode;
+    document.querySelectorAll('#cal-chart-mode-switch .seg-btn').forEach((b) => {
+      b.classList.toggle('active', b === btn);
+    });
+    haptic(10);
+    renderCalorieHistoryChart(store.state);
+  });
+
+  // Sleep chart mode switch (7-day / Monthly Average)
+  document.getElementById('sleep-chart-mode-switch')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-sleep-mode]');
+    if (!btn) return;
+    sleepChartMode = btn.dataset.sleepMode;
+    document.querySelectorAll('#sleep-chart-mode-switch .seg-btn').forEach((b) => {
+      b.classList.toggle('active', b === btn);
+    });
+    haptic(10);
+    renderSleepDetail(store.state);
+  });
+
   // PFC プリセットボタン
   document.getElementById('pfc-preset-row')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-pfc-preset]');
     if (!btn) return;
     haptic(10);
     const [p, f, c] = btn.dataset.pfcPreset.split(',').map(Number);
-    draftPfcRatio = { p, f, c };
+    draftPfcRatio = { ...draftPfcRatio, p, f, c };
+    renderPfcDetailSheet(store.state, draftPfcRatio);
+  });
+
+  // 目標カロリー補正プリセット＆スライダー
+  document.getElementById('cal-offset-preset-row')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-cal-offset]');
+    if (!btn) return;
+    haptic(10);
+    draftPfcRatio = { ...draftPfcRatio, calorieOffset: Number(btn.dataset.calOffset) };
+    renderPfcDetailSheet(store.state, draftPfcRatio);
+  });
+  document.getElementById('range-cal-offset')?.addEventListener('input', (e) => {
+    draftPfcRatio = { ...draftPfcRatio, calorieOffset: Number(e.target.value) };
     renderPfcDetailSheet(store.state, draftPfcRatio);
   });
 
@@ -1824,7 +2137,7 @@ function setupEvents() {
         p = rem - f;
       }
     }
-    draftPfcRatio = { p, f, c: 100 - p - f };
+    draftPfcRatio = { ...draftPfcRatio, p, f, c: 100 - p - f };
     renderPfcDetailSheet(store.state, draftPfcRatio);
   };
 
@@ -1837,7 +2150,8 @@ function setupEvents() {
     const saved = store.setPfcRatio(draftPfcRatio);
     closeAllSheets(false);
     haptic(20);
-    showToast(`PFC目標割合を P${saved.p}% / F${saved.f}% / C${saved.c}% に更新しました`);
+    const offStr = saved.calorieOffset ? ` / 補正 ${saved.calorieOffset > 0 ? '+' : ''}${saved.calorieOffset}kcal` : '';
+    showToast(`PFC目標を P${saved.p}% / F${saved.f}% / C${saved.c}%${offStr} に更新しました`);
   });
 
   document.getElementById('btn-open-meal-sheet').addEventListener('click', (e) => {
@@ -1908,12 +2222,12 @@ function setupEvents() {
       store.saveFavoriteMeal(mealData);
     }
     if (editingId) {
-      const updated = store.updateMeal(formatLocalDate(), editingId, mealData);
+      const updated = store.updateMeal(selectedSummaryDate, editingId, mealData);
       closeAllSheets(false);
       haptic(20);
       if (updated) showToast(`${updated.name} (${updated.calories}kcal) を更新しました`);
     } else {
-      const added = store.addMeal(mealData);
+      const added = store.addMeal(mealData, selectedSummaryDate);
       closeAllSheets(false);
       haptic(25);
       showToast(`${added.name} (${added.calories}kcal) を記録しました`);
@@ -2241,12 +2555,15 @@ function setupEvents() {
   document.getElementById('form-manual-workout')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const hours = Number(document.getElementById('input-mw-hours').value || 1);
-    const saved = store.addManualWorkout({
-      title: document.getElementById('input-mw-title').value,
-      minutes: Math.round(hours * 60),
-      mets: Number(document.getElementById('input-mw-mets').value || 2.3),
-      countAsExercise: document.getElementById('input-mw-exercise').checked
-    });
+    const saved = store.addManualWorkout(
+      {
+        title: document.getElementById('input-mw-title').value,
+        minutes: Math.round(hours * 60),
+        mets: Number(document.getElementById('input-mw-mets').value || 2.3),
+        countAsExercise: document.getElementById('input-mw-exercise').checked
+      },
+      selectedSummaryDate
+    );
     closeAllSheets(false);
     haptic(20);
     showToast(`${saved.title} (+${saved.activeCalories} kcal) を加算しました`);
@@ -2512,6 +2829,17 @@ async function executeAiAction(act) {
       const nextEx = act.exerciseMinutes ?? cur.exerciseMinutes;
       store.updateGoals(nextSteps, nextKcal, nextEx);
       return `デイリー目標更新: ${Number(nextSteps).toLocaleString()}歩 / ${nextKcal}kcal / ${nextEx}分`;
+    }
+    case 'update_pfc_goal': {
+      const cur = getPfcRatio(store.state);
+      const saved = store.setPfcRatio({
+        p: act.p ?? cur.p,
+        f: act.f ?? cur.f,
+        c: act.c ?? cur.c,
+        calorieOffset: act.calorieOffset ?? cur.calorieOffset
+      });
+      const offStr = saved.calorieOffset ? ` / 補正${saved.calorieOffset > 0 ? '+' : ''}${saved.calorieOffset}kcal` : '';
+      return `PFC目標更新: P${saved.p}% / F${saved.f}% / C${saved.c}%${offStr}`;
     }
     case 'upgrade_node': {
       const node = store.upgradeNodeByTitle(act.title);

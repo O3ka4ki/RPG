@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/style.css?v=30">
+  <link rel="stylesheet" href="css/style.css?v=32">
 </head>
 <body>
 
@@ -51,6 +51,16 @@
        ========================================================= -->
   <main class="tab-view active" id="view-today">
     <div class="page-stack">
+
+      <!-- Date Navigator for Summary (Switch between Today & Past Days) -->
+      <div class="summary-date-bar" id="summary-date-bar">
+        <button type="button" class="date-nav-btn" id="btn-summary-prev-day" aria-label="前の日">‹</button>
+        <div class="summary-date-center">
+          <span class="summary-date-label tabular" id="summary-date-label">今日</span>
+          <button type="button" class="date-today-pill" id="btn-summary-today" style="display: none;">今日へ</button>
+        </div>
+        <button type="button" class="date-nav-btn" id="btn-summary-next-day" aria-label="次の日" disabled>›</button>
+      </div>
 
       <!-- Apple Fitness 3-Ring Activity Card -->
       <section class="apple-card rings-card">
@@ -664,11 +674,18 @@
         <button class="sheet-close" data-close-sheet>✕</button>
       </div>
 
-      <div class="trend-summary-line">
-        <span id="sleep-week-avg" class="tabular">7日間平均 --</span>
-        <span id="sleep-week-count" class="muted-label tabular">記録 0日</span>
+      <div class="trend-summary-line" style="align-items: center;">
+        <div>
+          <span id="sleep-week-avg" class="tabular">7日間平均 --</span>
+          <span id="sleep-week-count" class="muted-label tabular" style="margin-left: 8px;">記録 0日</span>
+        </div>
+        <div class="segmented-mini" id="sleep-chart-mode-switch">
+          <button type="button" class="seg-btn active" data-sleep-mode="week">7日間</button>
+          <button type="button" class="seg-btn" data-sleep-mode="month">月間平均</button>
+        </div>
       </div>
       <div class="week-bars" id="sleep-week-bars" style="margin-bottom: 16px;"></div>
+      <div class="weight-month-chart" id="sleep-month-chart" style="display: none; margin-bottom: 16px;"></div>
 
       <div class="meal-list" id="sleep-history-list" style="margin-bottom: 16px;"></div>
 
@@ -699,11 +716,24 @@
       <div class="sheet-handle"></div>
       <div class="sheet-header">
         <div>
-          <span class="sheet-kicker">TODAY'S NUTRITION</span>
-          <h3 class="sheet-title">今日の食事一覧</h3>
+          <span class="sheet-kicker" id="meal-detail-kicker">TODAY'S NUTRITION</span>
+          <h3 class="sheet-title" id="meal-detail-title">今日の食事一覧</h3>
         </div>
         <button class="sheet-close" data-close-sheet>✕</button>
       </div>
+
+      <!-- Calorie Balance Trend Chart (7-day Intake vs Burn / Monthly Balance) -->
+      <div class="cal-chart-block">
+        <div class="trend-summary-line" style="align-items: center;">
+          <span class="muted-label tabular" id="cal-chart-summary">直近7日間 摂取 vs 総消費</span>
+          <div class="segmented-mini" id="cal-chart-mode-switch">
+            <button type="button" class="seg-btn active" data-cal-mode="week">7日間</button>
+            <button type="button" class="seg-btn" data-cal-mode="month">月間収支</button>
+          </div>
+        </div>
+        <div id="cal-history-chart"></div>
+      </div>
+
       <div class="sheet-sub-actions" style="margin-bottom: 14px;">
         <button type="button" class="btn-apple-primary" id="btn-add-meal-inline">＋ 食事を記録</button>
         <button type="button" class="btn-apple-secondary" id="btn-open-fav-manager">My定番メニュー</button>
@@ -778,7 +808,22 @@
           <input type="range" class="pfc-range range-c" id="range-ratio-c" min="10" max="75" step="1" value="55">
         </div>
 
-        <button type="submit" class="btn-apple-primary" style="margin-top: 6px;">この割合を保存する</button>
+        <div class="settings-section-title" style="margin-top: 10px;">目標カロリー補正（総消費に対して）</div>
+        <div class="pfc-preset-row" id="cal-offset-preset-row" style="margin-bottom: 8px;">
+          <button type="button" class="pfc-preset-btn" data-cal-offset="-500">減量<small>-500</small></button>
+          <button type="button" class="pfc-preset-btn" data-cal-offset="-300">緩減量<small>-300</small></button>
+          <button type="button" class="pfc-preset-btn" data-cal-offset="0">維持<small>±0</small></button>
+          <button type="button" class="pfc-preset-btn" data-cal-offset="250">増量<small>+250</small></button>
+        </div>
+        <div class="pfc-slider-row">
+          <div class="pfc-slider-head">
+            <span>カロリー補正</span>
+            <strong class="tabular" id="label-cal-offset">±0 kcal（維持）</strong>
+          </div>
+          <input type="range" class="pfc-range range-offset" id="range-cal-offset" min="-600" max="500" step="50" value="0">
+        </div>
+
+        <button type="submit" class="btn-apple-primary" style="margin-top: 6px;">この割合と目標を保存する</button>
       </form>
     </div>
   </div>
@@ -990,7 +1035,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=31"></script>
+  <script type="module" src="js/app.js?v=32"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -1001,7 +1046,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=31').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=32').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>

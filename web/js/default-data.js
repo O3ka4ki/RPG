@@ -30,7 +30,8 @@ export const DEFAULT_GOALS = {
 export const DEFAULT_PFC_RATIO = {
   p: 20,
   f: 25,
-  c: 55
+  c: 55,
+  calorieOffset: 0
 };
 
 export const DEFAULT_NODES = [
