@@ -616,7 +616,7 @@ function renderAiChat(state) {
           <div class="gem-action-chip">
             <div class="gem-action-left">
               <span class="gem-action-dot gem-dot-quest"></span>
-              <span>クエスト提案: ${escapeHtml(m.suggestedQuest.title)} (${m.suggestedQuest.difficulty})</span>
+              <span>タスク提案: ${escapeHtml(m.suggestedQuest.title)}</span>
             </div>
             <button type="button" class="gem-chip-btn" data-accept-ai-quest="${idx}">追加</button>
           </div>
@@ -654,37 +654,17 @@ function renderAiChat(state) {
 function renderFavoriteMeals(state = store.state) {
   const favs = state.favoriteMeals || [];
 
-  // 1. 食事記録シート内の簡易一覧
-  const listEl = document.getElementById('fav-meals-list');
-  const secEl = document.getElementById('fav-meals-section');
-  if (listEl && secEl) {
-    if (!favs.length) {
-      secEl.style.display = 'none';
-    } else {
-      secEl.style.display = 'block';
-      listEl.innerHTML = favs
-        .map(
-          (f) => `
-            <div class="row-tile">
-              <div class="row-tile-left">
-                <div>
-                  <div class="row-tile-title">${escapeHtml(f.name)}</div>
-                  <div class="row-tile-sub tabular">${f.calories}kcal (P${f.protein} F${f.fat} C${f.carbs})</div>
-                </div>
-              </div>
-              <button type="button" class="btn-complete-pill" data-quick-fav-meal="${f.id}">記録</button>
-            </div>
-          `
-        )
-        .join('');
-    }
+  // 1. 食事記録シート内の「My定番メニューから選ぶ」ボタンラベル更新
+  const openFavBtn = document.getElementById('btn-meal-sheet-open-fav');
+  if (openFavBtn) {
+    openFavBtn.textContent = favs.length ? `My定番メニューから選ぶ（${favs.length}件） ›` : 'My定番メニューを開く ›';
   }
 
   // 2. My定番管理・編集シート内の一覧
   const mgrList = document.getElementById('fav-manager-list');
   if (mgrList) {
     if (!favs.length) {
-      mgrList.innerHTML = '<p class="empty-note">まだMy定番メニューはありません。下のフォームから追加するか、AIチャットで「今のを定番に登録して」と伝えてください。</p>';
+      mgrList.innerHTML = '<p class="empty-note">まだMy定番メニューはありません。下のフォームから追加するか、Geminiチャットで「今のを定番に登録して」と伝えてください。</p>';
     } else {
       mgrList.innerHTML = favs
         .map(
@@ -879,28 +859,75 @@ function renderWeightSection() {
     }
   }
 
-  // Monthly bars (6 months)
-  const barsEl = document.getElementById('weight-month-bars');
-  if (barsEl) {
-    const avgs = stats.months.map((m) => m.avg).filter((v) => v !== null);
-    const minVal = avgs.length ? Math.min(...avgs) - 2 : 50;
-    const maxVal = avgs.length ? Math.max(...avgs) + 2 : 80;
-    const span = Math.max(4, maxVal - minVal);
+  // Monthly line chart (6 months SVG)
+  const chartEl = document.getElementById('weight-month-chart');
+  if (chartEl) {
+    const W = 320;
+    const H = 148;
+    const padL = 26;
+    const padR = 26;
+    const padT = 26;
+    const padB = 26;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
 
-    barsEl.innerHTML = stats.months
-      .map((m, idx) => {
-        const isCurrent = idx === stats.months.length - 1;
-        const pct = m.avg !== null ? Math.max(12, Math.min(100, Math.round(((m.avg - minVal) / span) * 100))) : 4;
-        const numLabel = m.avg !== null ? m.avg.toFixed(1) : '--';
+    const avgs = stats.months.map((m) => m.avg).filter((v) => v !== null);
+    const minVal = avgs.length ? Math.floor(Math.min(...avgs) - 1) : 55;
+    const maxVal = avgs.length ? Math.ceil(Math.max(...avgs) + 1) : 75;
+    const span = Math.max(2, maxVal - minVal);
+
+    const pts = stats.months.map((m, i) => {
+      const x = padL + (plotW * i) / Math.max(1, stats.months.length - 1);
+      const y = m.avg !== null ? padT + plotH - ((m.avg - minVal) / span) * plotH : null;
+      return { x, y, ...m };
+    });
+
+    const validPts = pts.filter((p) => p.y !== null);
+    const linePath =
+      validPts.length >= 2
+        ? validPts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
+        : '';
+    const areaPath =
+      validPts.length >= 2
+        ? `${linePath} L ${validPts[validPts.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${validPts[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
+        : '';
+
+    const gridLines = [0, 0.5, 1]
+      .map((r) => {
+        const y = (padT + plotH * r).toFixed(1);
+        return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>`;
+      })
+      .join('');
+
+    const dotsAndLabels = pts
+      .map((p, idx) => {
+        const isCurrent = idx === pts.length - 1;
+        const monthText = `<text x="${p.x.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="${isCurrent ? '#F5F5F7' : '#98989D'}" font-size="10.5" font-weight="${isCurrent ? '700' : '600'}">${p.label}</text>`;
+        if (p.y === null) {
+          return monthText;
+        }
         return `
-          <div class="bar-col ${isCurrent ? 'is-today' : ''}" style="--bar-color: #00D7FF">
-            <span class="bar-num tabular">${numLabel}</span>
-            <div class="bar-track"><div class="bar-fill" style="height: ${pct}%;"></div></div>
-            <span class="bar-day">${m.label}</span>
-          </div>
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isCurrent ? 4.8 : 3.8}" fill="${isCurrent ? '#00D7FF' : '#1C1C1E'}" stroke="#00D7FF" stroke-width="2.2"/>
+          <text x="${p.x.toFixed(1)}" y="${(p.y - 10).toFixed(1)}" text-anchor="middle" fill="${isCurrent ? '#00D7FF' : '#E5E5EA'}" font-size="10.5" font-weight="700">${p.avg.toFixed(1)}</text>
+          ${monthText}
         `;
       })
       .join('');
+
+    chartEl.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;" role="img" aria-label="体重の月平均折れ線グラフ">
+        <defs>
+          <linearGradient id="weightAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#00D7FF" stop-opacity="0.28"/>
+            <stop offset="100%" stop-color="#00D7FF" stop-opacity="0.0"/>
+          </linearGradient>
+        </defs>
+        ${gridLines}
+        ${areaPath ? `<path d="${areaPath}" fill="url(#weightAreaGrad)"/>` : ''}
+        ${linePath ? `<path d="${linePath}" fill="none" stroke="#00D7FF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+        ${dotsAndLabels}
+      </svg>
+    `;
   }
 
   const listEl = document.getElementById('weight-history-list');
@@ -1130,7 +1157,7 @@ function setupEvents() {
       if (item) {
         store.addQuest(item.title, item.difficulty);
         haptic(20);
-        showToast(`🎯 クエスト「${item.title}」を追加しました！`);
+        showToast(`タスク「${item.title}」を追加しました`);
       }
       return;
     }
@@ -1192,9 +1219,9 @@ function setupEvents() {
       const fav = (store.state.favoriteMeals || []).find((f) => f.id === quickFavBtn.dataset.quickFavMeal);
       if (fav) {
         store.addMeal(fav);
-        closeAllSheets();
+        closeAllSheets(false);
         haptic(20);
-        showToast(`${fav.name} (${fav.calories}kcal) を記録しました (+15 XP)`);
+        showToast(`${fav.name} (${fav.calories}kcal) を記録しました`);
       }
       return;
     }
@@ -1326,8 +1353,8 @@ function setupEvents() {
       document.getElementById('input-quest-diff').value
     );
     e.target.reset();
-    closeAllSheets();
-    showToast('クエストを追加しました');
+    closeAllSheets(false);
+    showToast('タスクを追加しました');
   });
 
   document.getElementById('btn-open-add-reward')?.addEventListener('click', () => openSheet('sheet-reward'));
@@ -1360,13 +1387,9 @@ function setupEvents() {
     haptic(12);
     const res = await activityService.fetchOnce(7);
     activityMap = res.data || {};
-    const gained = store.reconcileDailyActivity(activityMap[formatLocalDate()]);
+    store.reconcileDailyActivity(activityMap[formatLocalDate()]);
     renderAll();
-    if (gained) {
-      showToast(`🔥 活動XP反映！ +${gained.deltaXp} XP / +${gained.deltaGold} G`);
-    } else {
-      showToast('最新の活動データを取得しました');
-    }
+    showToast('最新の活動データを取得しました');
   });
 
   const doCloudSync = async () => {
@@ -1403,9 +1426,9 @@ function setupEvents() {
   });
 
   document.getElementById('btn-reset-all').addEventListener('click', () => {
-    if (confirm('RPGデータ（レベル・ツリー進捗・クエスト）を初期化しますか？\n※Health Connectの歩数ログは消えません。')) {
+    if (confirm('アプリ内のデータ（ロードマップ・タスク・食事・体重・睡眠）を初期化しますか？\n※Health Connectの歩数ログは消えません。')) {
       store.resetAll();
-      showToast('RPGデータを初期化しました');
+      showToast('データを初期化しました');
     }
   });
 
@@ -1419,13 +1442,15 @@ function setupEvents() {
     document.getElementById('input-meal-comment').value = '';
     const isEdit = Boolean(editingMeal && editingMeal.id);
     document.getElementById('input-meal-id').value = isEdit ? editingMeal.id : '';
-    document.getElementById('meal-sheet-kicker').textContent = isEdit ? 'EDIT MEAL' : 'AI NUTRITION SCAN';
+    document.getElementById('meal-sheet-kicker').textContent = isEdit ? 'EDIT MEAL' : 'NUTRITION SCAN';
     document.getElementById('meal-sheet-title').textContent = isEdit ? '食事記録を編集' : '食事を記録';
-    document.getElementById('btn-meal-submit').textContent = isEdit ? '変更を保存する' : '食事を記録する (+15 XP / +10 G)';
+    document.getElementById('btn-meal-submit').textContent = isEdit ? '変更を保存する' : '食事を記録する';
     document.getElementById('meal-photo-actions').style.display = isEdit ? 'none' : 'grid';
 
+    const openFavBtn = document.getElementById('btn-meal-sheet-open-fav');
+    if (openFavBtn) openFavBtn.style.display = isEdit ? 'none' : 'block';
+
     if (isEdit) {
-      document.getElementById('fav-meals-section').style.display = 'none';
       document.getElementById('input-meal-name').value = editingMeal.name || '';
       document.getElementById('input-meal-kcal').value = editingMeal.calories ?? 0;
       document.getElementById('input-meal-p').value = editingMeal.protein ?? 0;
@@ -1519,7 +1544,7 @@ function setupEvents() {
       const added = store.addMeal(mealData);
       closeAllSheets(false);
       haptic(25);
-      showToast(`${added.name} (${added.calories}kcal) を記録しました (+15 XP)`);
+      showToast(`${added.name} (${added.calories}kcal) を記録しました`);
     }
   });
 
@@ -1530,11 +1555,13 @@ function setupEvents() {
     document.getElementById('btn-fav-form-submit').textContent = '保存する';
   };
 
-  document.getElementById('btn-open-fav-manager').addEventListener('click', () => {
+  const openFavManagerSheet = () => {
     resetFavForm();
     renderFavoriteMeals(store.state);
     openSheet('sheet-fav-meals');
-  });
+  };
+  document.getElementById('btn-open-fav-manager')?.addEventListener('click', openFavManagerSheet);
+  document.getElementById('btn-meal-sheet-open-fav')?.addEventListener('click', openFavManagerSheet);
 
   document.getElementById('btn-fav-form-reset').addEventListener('click', resetFavForm);
 
@@ -1728,14 +1755,14 @@ function setupEvents() {
 
       if (executedLogs.length > 0) {
         haptic(25);
-        showToast(`⚡ ${executedLogs[0]}`);
+        showToast(executedLogs[0]);
       } else if (recordedMeals.length > 0) {
         haptic(25);
         const totalKcal = recordedMeals.reduce((s, m) => s + m.calories, 0);
-        showToast(`🍽️ AIが食事を自動記録！ (${totalKcal}kcal / +${recordedMeals.length * 15} XP)`);
+        showToast(`食事を自動記録しました (${totalKcal}kcal)`);
       } else if (recordedMemories.length > 0) {
         haptic(15);
-        showToast('🧠 AIが長期メモリに自動記憶しました');
+        showToast('長期メモリに記憶しました');
       } else {
         haptic(15);
       }
@@ -1816,7 +1843,7 @@ function setupEvents() {
       haptic(35);
       const h = Math.floor(res.record.durationMinutes / 60);
       const m = res.record.durationMinutes % 60;
-      showToast(`☀️ おはよう！睡眠 ${h}時間${String(m).padStart(2, '0')}分 を記録 (+${res.xp} XP / +${res.gold} G)`);
+      showToast(`睡眠 ${h}時間${String(m).padStart(2, '0')}分 を記録しました`);
     }
   };
 
@@ -2083,20 +2110,20 @@ async function executeAiAction(act) {
         ? String(act.difficulty).toUpperCase()
         : 'NORMAL';
       store.addQuest(act.title, diff);
-      return `クエスト追加: ${act.title} (${diff})`;
+      return `タスク追加: ${act.title}`;
     }
     case 'complete_quest': {
       const done = store.completeQuestByTitle(act.title);
-      return done ? `クエスト完了: ${done.title} (+${done.xp} XP)` : null;
+      return done ? `タスク完了: ${done.title}` : null;
     }
     case 'delete_quest': {
       const removed = store.deleteQuestByTitle(act.title);
-      return removed ? `クエスト削除: ${removed.title}` : null;
+      return removed ? `タスク削除: ${removed.title}` : null;
     }
     case 'complete_routine': {
       const dayIdx = typeof act.day === 'number' ? act.day : new Date().getDay();
       const done = store.completeRoutine(dayIdx);
-      return done ? `ルーティーン完了: ${done.title} (+${done.xp} XP)` : null;
+      return done ? `ルーティーン完了: ${done.title}` : null;
     }
     case 'update_routine': {
       const dayIdx = typeof act.day === 'number' ? act.day : new Date().getDay();

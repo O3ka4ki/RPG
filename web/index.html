@@ -633,7 +633,7 @@
         <button class="sheet-close" data-close-sheet>✕</button>
       </div>
 
-      <div class="week-bars" id="weight-month-bars" style="grid-template-columns: repeat(6, 1fr); margin-bottom: 16px;"></div>
+      <div class="weight-chart-wrap" id="weight-month-chart" style="margin-bottom: 16px;"></div>
 
       <form id="form-weight" class="apple-form" style="margin-bottom: 16px;">
         <div class="form-row-2">
@@ -755,10 +755,9 @@
         </label>
       </div>
 
-      <div id="fav-meals-section" style="margin-bottom: 14px;">
-        <div class="muted-label" style="margin-bottom: 6px;">My定番メニュー（1タップで記録）</div>
-        <div class="meal-list" id="fav-meals-list"></div>
-      </div>
+      <button type="button" class="btn-apple-secondary" id="btn-meal-sheet-open-fav" style="width:100%; margin-bottom: 14px;">
+        My定番メニューから選ぶ ›
+      </button>
 
       <div id="meal-preview-wrap" class="meal-preview-wrap" style="display: none;">
         <img id="meal-preview-img" alt="食事プレビュー">
@@ -924,7 +923,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=25"></script>
+  <script type="module" src="js/app.js?v=26"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -935,7 +934,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=25').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=26').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>
