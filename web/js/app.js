@@ -12,7 +12,8 @@ import {
   getGeminiModel,
   setGeminiModel,
   analyzeMealPhoto,
-  sendCoachChat
+  sendCoachChat,
+  distillMemoriesFromChat
 } from './ai.js';
 import {
   isBiometricEnabled,
@@ -1174,7 +1175,7 @@ function renderAiMemoryList(state = store.state) {
     .map(
       (mem, idx) => `
         <div class="memory-item">
-          <span>🧠 ${escapeHtml(mem)}</span>
+          <span>${escapeHtml(mem)}</span>
           <button type="button" class="memory-del" data-remove-memory="${idx}">✕</button>
         </div>
       `
@@ -2290,12 +2291,57 @@ function setupEvents() {
   document.getElementById('btn-ai-banner-setup')?.addEventListener('click', openAiSettingsSheet);
   document.getElementById('btn-open-ai-settings')?.addEventListener('click', openAiSettingsSheet);
 
+  let memoryDistillBusy = false;
+  let turnsSinceDistill = 0;
+
+  const runBackgroundMemoryDistill = async (manual = false) => {
+    if (memoryDistillBusy || !getGeminiApiKey()) return;
+    const history = store.state.chatHistory || [];
+    if (history.length < 2) {
+      if (manual) showToast('整理する会話履歴がまだありません');
+      return;
+    }
+    memoryDistillBusy = true;
+    const btn = document.getElementById('btn-distill-memory');
+    if (manual && btn) {
+      btn.disabled = true;
+      btn.textContent = '整理中...';
+    }
+    try {
+      const existing = store.state.aiProfile?.memories || [];
+      const updated = await distillMemoriesFromChat(existing, history);
+      if (updated) {
+        store.replaceAiMemories(updated);
+        renderAiMemoryList(store.state);
+        if (manual) {
+          haptic(18);
+          showToast(`記憶の棚を整理しました（${updated.length}件）`);
+        }
+      } else if (manual) {
+        showToast('記憶の棚は最新の状態です');
+      }
+    } catch (err) {
+      console.warn('[MemoryShelf] Background distill skipped:', err);
+      if (manual) showToast(`整理エラー: ${err.message}`);
+    } finally {
+      memoryDistillBusy = false;
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '今の会話から整理';
+      }
+    }
+  };
+
+  document.getElementById('btn-distill-memory')?.addEventListener('click', () => {
+    runBackgroundMemoryDistill(true);
+  });
+
   document.getElementById('btn-add-memory').addEventListener('click', () => {
     const input = document.getElementById('input-new-memory');
     if (store.addAiMemory(input.value)) {
       input.value = '';
       renderAiMemoryList(store.state);
-      showToast('🧠 メモリを追加しました');
+      showToast('記憶の棚に追加しました');
     }
   });
 
@@ -2451,6 +2497,14 @@ function setupEvents() {
         showToast('長期メモリに記憶しました');
       } else {
         haptic(15);
+      }
+
+      // バックグラウンドで記憶の棚を自動整理（4往復ごと、または履歴が72件を超えたとき）
+      turnsSinceDistill++;
+      const curLen = (store.state.chatHistory || []).length;
+      if (turnsSinceDistill >= 4 || curLen >= 72) {
+        turnsSinceDistill = 0;
+        runBackgroundMemoryDistill(false);
       }
     } catch (err) {
       aiBusy = false;

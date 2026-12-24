@@ -998,7 +998,10 @@
           <input type="text" id="input-body-goal" placeholder="例: フルマラソン完走・引き締め">
         </label>
 
-        <div class="settings-section-title">3. 長期メモリ（AIが毎回覚えていること）</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div class="settings-section-title" style="margin:0;">3. 長期メモリ（記憶の棚・自動整理）</div>
+          <button type="button" class="apple-pill-btn" id="btn-distill-memory">今の会話から整理</button>
+        </div>
         <div class="memory-add-row">
           <input type="text" id="input-new-memory" placeholder="例: 右肩が張りやすい / 夜はバイトで遅い">
           <button type="button" class="apple-pill-btn" id="btn-add-memory">＋ 追加</button>
@@ -1026,7 +1029,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=34"></script>
+  <script type="module" src="js/app.js?v=35"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -1037,7 +1040,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=34').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=35').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>

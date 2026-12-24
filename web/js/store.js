@@ -836,8 +836,8 @@ class RpgStore {
       executedLogs: actions?.executedLogs || [],
       timestamp: Date.now()
     });
-    if (this.state.chatHistory.length > 30) {
-      this.state.chatHistory = this.state.chatHistory.slice(-30);
+    if (this.state.chatHistory.length > 80) {
+      this.state.chatHistory = this.state.chatHistory.slice(-80);
     }
     this.commit();
   }
@@ -870,13 +870,31 @@ class RpgStore {
     if (!Array.isArray(this.state.aiProfile.memories)) this.state.aiProfile.memories = [];
     if (!this.state.aiProfile.memories.includes(cleaned)) {
       this.state.aiProfile.memories.unshift(cleaned);
-      if (this.state.aiProfile.memories.length > 20) {
-        this.state.aiProfile.memories = this.state.aiProfile.memories.slice(0, 20);
+      if (this.state.aiProfile.memories.length > 40) {
+        this.state.aiProfile.memories = this.state.aiProfile.memories.slice(0, 40);
       }
       this.commit();
       return true;
     }
     return false;
+  }
+
+  replaceAiMemories(memoryList) {
+    if (!Array.isArray(memoryList)) return false;
+    if (!this.state.aiProfile) this.state.aiProfile = createInitialState().aiProfile;
+    const cleaned = [];
+    const seen = new Set();
+    for (const item of memoryList) {
+      const s = String(item || '').trim();
+      if (!s || seen.has(s)) continue;
+      seen.add(s);
+      cleaned.push(s);
+      if (cleaned.length >= 40) break;
+    }
+    this.state.aiProfile.memories = cleaned;
+    this.state.aiProfile.lastMemorySyncAt = Date.now();
+    this.commit();
+    return true;
   }
 
   removeAiMemory(index) {

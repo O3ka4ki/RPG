@@ -536,3 +536,70 @@ export async function sendCoachChat(userMessage, imageFiles, state, activityMap,
 
   return { text: cleanText, suggestedQuest, autoMeals, autoMemories, autoActions };
 }
+
+/**
+ * バックグラウンド記憶の棚（Auto Memory Shelf）:
+ * 既存の長期メモリと最近の会話ログから「今後も覚えておくべき重要な事実・好み・方針」だけを
+ * 抽出し、重複統合・最新化したスリムな配列（最大35件）を返す。
+ */
+export async function distillMemoriesFromChat(existingMemories = [], chatMessages = []) {
+  if (!getGeminiApiKey()) return null;
+  const recent = (chatMessages || []).filter((m) => m && m.text).slice(-30);
+  if (!recent.length) return null;
+
+  const existingBlock = existingMemories.length
+    ? existingMemories.map((m, i) => `${i + 1}. ${m}`).join('\n')
+    : '（まだなし）';
+
+  const chatBlock = recent
+    .map((m) => `${m.role === 'user' ? 'ユーザー' : 'AI'}: ${String(m.text).slice(0, 300)}`)
+    .join('\n');
+
+  const prompt = `あなたはユーザーの専属AIコーチの「長期記憶マネージャ（記憶の棚）」です。
+以下の「既存の記憶の棚」と「最近の会話ログ」を読み、今後もずっと覚えておくべき重要な情報だけを厳選・整理して、最新の「記憶の棚」を JSON 配列で返してください。
+
+【棚に残す・新しく追加すべき情報】
+- 体質、怪我、痛み、アレルギー、体調の傾向
+- 食の好み、嫌いな食材、よくある食事パターン・自炊習慣
+- バイト・仕事・学校などの生活リズムや曜日パターン（例: はま寿司バイトの立ち仕事など）
+- 運動の目標、得意・苦手な種目、持っている器具・環境
+- 会話の中で決めた大事な方針・マイルール・パーソナルな背景や約束
+
+【棚に入れてはいけない（捨てるべき）情報】
+- 挨拶、お礼、相槌などの雑談
+- その日限りの単発の食事報告や歩数報告（例: 「今日ラーメン食べた」など一時的な出来事）
+- 古くなって上書きされた情報（新しい情報に統合して古い方は消す）
+
+【出力ルール】
+- 重複する内容は1つに統合し、各項目は日本語で簡潔（15〜40文字程度）にまとめる。
+- 最大35項目以内。
+- 既存の記憶のうち、まだ有効なものは勝手に消さずに残すこと。
+- 出力は必ず JSON オブジェクト {"memories": ["項目1", "項目2", ...]} のみ。説明文は不要。
+
+【既存の記憶の棚】
+${existingBlock}
+
+【最近の会話ログ】
+${chatBlock}`;
+
+  const raw = await callGemini({
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    generationConfig: {
+      temperature: 0.2,
+      responseMimeType: 'application/json'
+    }
+  });
+
+  const jsonMatch = String(raw || '').match(/\{[\s\S]*\}/);
+  if (!jsonMatch) return null;
+  const parsed = JSON.parse(jsonMatch[0]);
+  if (!parsed || !Array.isArray(parsed.memories)) return null;
+
+  const cleaned = parsed.memories
+    .map((x) => String(x || '').trim())
+    .filter((x) => x.length >= 2 && x.length <= 120)
+    .slice(0, 35);
+
+  if (existingMemories.length > 0 && cleaned.length === 0) return null;
+  return cleaned;
+}
