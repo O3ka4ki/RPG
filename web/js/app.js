@@ -237,14 +237,35 @@ function renderActivitySection(state) {
   const distKm = (Number(today.distanceMeters || 0) / 1000).toFixed(2);
   const totalKcal = Math.round(Number(today.totalCaloriesKcal || 0)) + manualTotals.activeCalories;
 
-  // Rings (r=74 -> 464.96, r=55 -> 345.58, r=36 -> 226.19)
+  // Linear Activity Meters (Move / Exercise / Steps)
   const moveRatio = activeKcal / Math.max(1, goals.activeCalories);
   const exRatio = exMin / Math.max(1, goals.exerciseMinutes);
   const stepsRatio = steps / Math.max(1, goals.steps);
 
-  setRingProgress('ring-move', 464.96, moveRatio);
-  setRingProgress('ring-ex', 345.58, exRatio);
-  setRingProgress('ring-steps', 226.19, stepsRatio);
+  const movePct = Math.round(moveRatio * 100);
+  const exPct = Math.round(exRatio * 100);
+  const stepsPct = Math.round(stepsRatio * 100);
+  const overallPct = Math.round(
+    ((Math.min(1, moveRatio) + Math.min(1, exRatio) + Math.min(1, stepsRatio)) / 3) * 100
+  );
+
+  const setBar = (barId, pctId, rowId, pct) => {
+    const bar = document.getElementById(barId);
+    const pctEl = document.getElementById(pctId);
+    const row = document.getElementById(rowId);
+    if (bar) bar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    if (pctEl) pctEl.textContent = `${pct}%`;
+    if (row) row.classList.toggle('is-done', pct >= 100);
+  };
+  setBar('bar-move', 'pct-active-kcal', 'meter-row-move', movePct);
+  setBar('bar-ex', 'pct-ex-min', 'meter-row-ex', exPct);
+  setBar('bar-steps', 'pct-steps', 'meter-row-steps', stepsPct);
+
+  const overallEl = document.getElementById('val-activity-overall');
+  if (overallEl) {
+    overallEl.textContent = `${overallPct}%`;
+    overallEl.classList.toggle('is-complete', overallPct >= 100);
+  }
 
   document.getElementById('val-active-kcal').textContent = activeKcal.toLocaleString('ja-JP');
   document.getElementById('goal-active-kcal').textContent = goals.activeCalories.toLocaleString('ja-JP');

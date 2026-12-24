@@ -2760,3 +2760,118 @@ html, body {
   color: var(--text-secondary);
   font-weight: 600;
 }
+
+/* Clean Linear Activity Meters (Original Minimal Dashboard Style) */
+.activity-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.activity-overall-pill {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+  letter-spacing: 0.02em;
+}
+.activity-overall-pill.is-complete {
+  background: rgba(146, 232, 42, 0.16);
+  color: var(--c-ex);
+}
+
+.activity-meters {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  margin-top: 4px;
+}
+
+.act-meter-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.act-meter-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.act-meter-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.act-meter-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.act-meter-dot.dot-move { background: var(--c-move); }
+.act-meter-dot.dot-ex { background: var(--c-ex); }
+.act-meter-dot.dot-steps { background: var(--c-steps); }
+
+.act-meter-nums {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.act-meter-nums strong {
+  font-size: 1.06rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+.act-meter-goal {
+  font-size: 0.72rem;
+  color: var(--text-tertiary);
+  font-weight: 600;
+}
+
+.act-meter-pct {
+  min-width: 38px;
+  text-align: right;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.act-meter-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+  position: relative;
+}
+
+.act-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.act-meter-fill.fill-move {
+  background: linear-gradient(90deg, #D90F45, #FF375F);
+}
+.act-meter-fill.fill-ex {
+  background: linear-gradient(90deg, #6FD61E, #B4F84C);
+}
+.act-meter-fill.fill-steps {
+  background: linear-gradient(90deg, #0099FF, #00E5FF);
+}
+
+.act-meter-item.is-done .act-meter-fill {
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.22);
+}
