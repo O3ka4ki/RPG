@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/style.css?v=28">
+  <link rel="stylesheet" href="css/style.css?v=29">
 </head>
 <body>
 
@@ -714,6 +714,75 @@
     </div>
   </div>
 
+  <!-- 6.6. PFC Weekly Column Chart & Ratio Settings Sheet -->
+  <div class="sheet-backdrop" id="sheet-pfc-detail">
+    <div class="apple-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div>
+          <span class="sheet-kicker">PFC BALANCE</span>
+          <h3 class="sheet-title">PFCバランス ＆ 週間推移</h3>
+        </div>
+        <button class="sheet-close" data-close-sheet>✕</button>
+      </div>
+
+      <div class="pfc-bore-header">
+        <div class="pfc-bore-legend">
+          <span class="pfc-leg-item"><span class="pfc-dot dot-p"></span>P タンパク質</span>
+          <span class="pfc-leg-item"><span class="pfc-dot dot-f"></span>F 脂質</span>
+          <span class="pfc-leg-item"><span class="pfc-dot dot-c"></span>C 炭水化物</span>
+        </div>
+        <div class="muted-label tabular" id="pfc-week-avg-label">7日平均 --</div>
+      </div>
+
+      <div class="pfc-bore-chart" id="pfc-week-bore-chart"></div>
+
+      <div class="settings-section-title" style="margin-top: 20px;">目標バランスの調整</div>
+
+      <div class="pfc-preset-row" id="pfc-preset-row">
+        <button type="button" class="pfc-preset-btn" data-pfc-preset="20,25,55">標準<small>20/25/55</small></button>
+        <button type="button" class="pfc-preset-btn" data-pfc-preset="25,20,55">高タンパク<small>25/20/55</small></button>
+        <button type="button" class="pfc-preset-btn" data-pfc-preset="30,15,55">減量<small>30/15/55</small></button>
+        <button type="button" class="pfc-preset-btn" data-pfc-preset="25,35,40">糖質控えめ<small>25/35/40</small></button>
+      </div>
+
+      <div class="pfc-preview-bar" id="pfc-ratio-preview-bar">
+        <div class="pfc-prev-seg seg-p" id="pfc-prev-p" style="width: 20%;"></div>
+        <div class="pfc-prev-seg seg-f" id="pfc-prev-f" style="width: 25%;"></div>
+        <div class="pfc-prev-seg seg-c" id="pfc-prev-c" style="width: 55%;"></div>
+      </div>
+      <div class="pfc-target-preview tabular" id="pfc-target-preview-text">今日の目標: P --g / F --g / C --g</div>
+
+      <form id="form-pfc-ratio" class="apple-form" style="margin-top: 10px;">
+        <div class="pfc-slider-row">
+          <div class="pfc-slider-head">
+            <span><span class="pfc-dot dot-p" style="display:inline-block; margin-right:6px;"></span>P タンパク質</span>
+            <strong class="tabular" id="label-ratio-p">20%</strong>
+          </div>
+          <input type="range" class="pfc-range range-p" id="range-ratio-p" min="10" max="50" step="1" value="20">
+        </div>
+
+        <div class="pfc-slider-row">
+          <div class="pfc-slider-head">
+            <span><span class="pfc-dot dot-f" style="display:inline-block; margin-right:6px;"></span>F 脂質</span>
+            <strong class="tabular" id="label-ratio-f">25%</strong>
+          </div>
+          <input type="range" class="pfc-range range-f" id="range-ratio-f" min="10" max="50" step="1" value="25">
+        </div>
+
+        <div class="pfc-slider-row">
+          <div class="pfc-slider-head">
+            <span><span class="pfc-dot dot-c" style="display:inline-block; margin-right:6px;"></span>C 炭水化物</span>
+            <strong class="tabular" id="label-ratio-c">55%</strong>
+          </div>
+          <input type="range" class="pfc-range range-c" id="range-ratio-c" min="10" max="75" step="1" value="55">
+        </div>
+
+        <button type="submit" class="btn-apple-primary" style="margin-top: 6px;">この割合を保存する</button>
+      </form>
+    </div>
+  </div>
+
   <!-- Sleep Standby Night Clock Overlay -->
   <div class="standby-overlay" id="sleep-standby-modal" style="display: none;">
     <div class="standby-inner">
@@ -921,7 +990,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=28"></script>
+  <script type="module" src="js/app.js?v=29"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -932,7 +1001,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=28').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=29').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>

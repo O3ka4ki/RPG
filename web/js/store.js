@@ -49,6 +49,7 @@ class RpgStore {
               memories: Array.isArray(parsed.aiProfile?.memories) ? parsed.aiProfile.memories : []
             },
             goals: { ...base.goals, ...(parsed.goals || {}) },
+            pfcRatio: { ...base.pfcRatio, ...(parsed.pfcRatio || {}) },
             weeklyRoutines: { ...base.weeklyRoutines, ...(parsed.weeklyRoutines || {}) },
             routineCompletions: parsed.routineCompletions || {},
             claimedActivity: parsed.claimedActivity || {},
@@ -122,6 +123,7 @@ class RpgStore {
                 memories: Array.isArray(remote.aiProfile?.memories) ? remote.aiProfile.memories : []
               },
               goals: { ...base.goals, ...(remote.goals || {}) },
+              pfcRatio: { ...base.pfcRatio, ...(remote.pfcRatio || {}) },
               weeklyRoutines: { ...base.weeklyRoutines, ...(remote.weeklyRoutines || {}) },
               routineCompletions: remote.routineCompletions || {},
               claimedActivity: remote.claimedActivity || {},
@@ -505,6 +507,19 @@ class RpgStore {
       exerciseMinutes: Math.max(10, Number(exerciseMinutes) || 60)
     };
     this.commit();
+  }
+
+  setPfcRatio({ p, f, c }) {
+    const np = Math.max(10, Math.min(50, Math.round(Number(p) || 20)));
+    const nf = Math.max(10, Math.min(50, Math.round(Number(f) || 25)));
+    const nc = Math.max(10, 100 - np - nf);
+    const total = np + nf + nc;
+    const rp = Math.round((np / total) * 100);
+    const rf = Math.round((nf / total) * 100);
+    const rc = 100 - rp - rf;
+    this.state.pfcRatio = { p: rp, f: rf, c: rc };
+    this.commit();
+    return this.state.pfcRatio;
   }
 
   updatePlayerName(name) {

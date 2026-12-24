@@ -27,6 +27,12 @@ export const DEFAULT_GOALS = {
   exerciseMinutes: 60
 };
 
+export const DEFAULT_PFC_RATIO = {
+  p: 20,
+  f: 25,
+  c: 55
+};
+
 export const DEFAULT_NODES = [
   // --- CENTER ROOT ---
   { id: 'root_main', title: '人生のデスティニーボード', category: 'calisthenics', icon: '👑', stage: 'START', desc: 'カリステニクス・ランニング・生活習慣・英語・経済の5大属性を極めよう！', level: 1, maxLevel: 1, parentId: null, x: 1500, y: 1500 },
@@ -175,6 +181,7 @@ export function createInitialState() {
       memories: []
     },
     goals: { ...DEFAULT_GOALS },
+    pfcRatio: { ...DEFAULT_PFC_RATIO },
     weeklyRoutines: JSON.parse(JSON.stringify(WEEKLY_ROUTINES)),
     nodes: JSON.parse(JSON.stringify(DEFAULT_NODES)),
     quests: [

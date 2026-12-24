@@ -422,19 +422,146 @@ function renderShopTab() {
   // Apple路線ではショップタブ廃止（互換性のため空関数を維持）
 }
 
-function calcPfcTargets(burnKcal, state) {
-  // 総消費カロリーに対する推奨PFC比率 (P:20% / F:25% / C:55%)
-  // まだ総消費が0の朝イチなどは体重×30kcal（未設定時は2000kcal）を暫定基準にする
+function getPfcRatio(state) {
+  const r = state?.pfcRatio || {};
+  const p = Number(r.p) || 20;
+  const f = Number(r.f) || 25;
+  const c = Number(r.c) || (100 - p - f);
+  return { p, f, c };
+}
+
+function calcPfcTargets(burnKcal, state, overrideRatio = null) {
+  const ratio = overrideRatio || getPfcRatio(state);
   const weightKg = Number(state?.aiProfile?.weightKg || 0);
   const isEstimated = !(burnKcal > 0);
   const baseKcal = isEstimated ? (weightKg > 0 ? Math.round(weightKg * 30) : 2000) : burnKcal;
   return {
     baseKcal,
     isEstimated,
-    protein: Math.max(1, Math.round((baseKcal * 0.20) / 4)),
-    fat: Math.max(1, Math.round((baseKcal * 0.25) / 9)),
-    carbs: Math.max(1, Math.round((baseKcal * 0.55) / 4))
+    ratio,
+    protein: Math.max(1, Math.round((baseKcal * (ratio.p / 100)) / 4)),
+    fat: Math.max(1, Math.round((baseKcal * (ratio.f / 100)) / 9)),
+    carbs: Math.max(1, Math.round((baseKcal * (ratio.c / 100)) / 4))
   };
+}
+
+function renderPfcDetailSheet(state = store.state, draftRatio = null) {
+  const ratio = draftRatio || getPfcRatio(state);
+  const todayStr = formatLocalDate();
+  const dates = getLastNDates(7);
+
+  // 7日間のPFCカロリー比率を計算（ボーリング柱状図スタイル: 同じ高さの100%積み上げ）
+  let sumPKcal = 0;
+  let sumFKcal = 0;
+  let sumCKcal = 0;
+  let recordedDays = 0;
+
+  const colsHtml = [];
+
+  // 左端に「目標」バーを配置して比較しやすくする
+  colsHtml.push(`
+    <div class="pfc-bore-col is-target">
+      <div class="pfc-bore-bar">
+        <div class="pfc-bore-seg seg-p" style="height:${ratio.p}%;">${ratio.p >= 14 ? ratio.p : ''}</div>
+        <div class="pfc-bore-seg seg-f" style="height:${ratio.f}%;">${ratio.f >= 14 ? ratio.f : ''}</div>
+        <div class="pfc-bore-seg seg-c" style="height:${ratio.c}%;">${ratio.c >= 14 ? ratio.c : ''}</div>
+      </div>
+      <span class="pfc-bore-day">目標</span>
+      <span class="pfc-bore-kcal tabular">100%</span>
+    </div>
+  `);
+
+  dates.forEach((dateStr) => {
+    const t = store.getMealTotals(dateStr);
+    const pKcal = Number(t.protein || 0) * 4;
+    const fKcal = Number(t.fat || 0) * 9;
+    const cKcal = Number(t.carbs || 0) * 4;
+    const macroTotal = pKcal + fKcal + cKcal;
+    const d = new Date(`${dateStr}T00:00:00`);
+    const isToday = dateStr === todayStr;
+
+    if (macroTotal > 0) {
+      recordedDays++;
+      sumPKcal += pKcal;
+      sumFKcal += fKcal;
+      sumCKcal += cKcal;
+      const pPct = Math.round((pKcal / macroTotal) * 100);
+      const fPct = Math.round((fKcal / macroTotal) * 100);
+      const cPct = Math.max(0, 100 - pPct - fPct);
+      const kcalShort = t.calories >= 1000 ? `${(t.calories / 1000).toFixed(1)}k` : `${t.calories}`;
+      colsHtml.push(`
+        <div class="pfc-bore-col ${isToday ? 'is-today' : ''}">
+          <div class="pfc-bore-bar">
+            <div class="pfc-bore-seg seg-p" style="height:${pPct}%;">${pPct >= 14 ? pPct : ''}</div>
+            <div class="pfc-bore-seg seg-f" style="height:${fPct}%;">${fPct >= 14 ? fPct : ''}</div>
+            <div class="pfc-bore-seg seg-c" style="height:${cPct}%;">${cPct >= 14 ? cPct : ''}</div>
+          </div>
+          <span class="pfc-bore-day">${WEEKDAY_SHORT[d.getDay()]}</span>
+          <span class="pfc-bore-kcal tabular">${kcalShort}</span>
+        </div>
+      `);
+    } else {
+      colsHtml.push(`
+        <div class="pfc-bore-col ${isToday ? 'is-today' : ''}">
+          <div class="pfc-bore-bar"><div class="pfc-bore-empty">--</div></div>
+          <span class="pfc-bore-day">${WEEKDAY_SHORT[d.getDay()]}</span>
+          <span class="pfc-bore-kcal tabular">--</span>
+        </div>
+      `);
+    }
+  });
+
+  const boreEl = document.getElementById('pfc-week-bore-chart');
+  if (boreEl) boreEl.innerHTML = colsHtml.join('');
+
+  const avgEl = document.getElementById('pfc-week-avg-label');
+  if (avgEl) {
+    const sumAll = sumPKcal + sumFKcal + sumCKcal;
+    if (recordedDays > 0 && sumAll > 0) {
+      const avgP = Math.round((sumPKcal / sumAll) * 100);
+      const avgF = Math.round((sumFKcal / sumAll) * 100);
+      const avgC = Math.max(0, 100 - avgP - avgF);
+      avgEl.textContent = `7日平均 P${avgP} / F${avgF} / C${avgC}%`;
+    } else {
+      avgEl.textContent = '7日平均 --';
+    }
+  }
+
+  // スライダー・プレビューバー・目標グラムを同期
+  const rP = document.getElementById('range-ratio-p');
+  const rF = document.getElementById('range-ratio-f');
+  const rC = document.getElementById('range-ratio-c');
+  if (rP) rP.value = ratio.p;
+  if (rF) rF.value = ratio.f;
+  if (rC) rC.value = ratio.c;
+
+  const lP = document.getElementById('label-ratio-p');
+  const lF = document.getElementById('label-ratio-f');
+  const lC = document.getElementById('label-ratio-c');
+  if (lP) lP.textContent = `${ratio.p}%`;
+  if (lF) lF.textContent = `${ratio.f}%`;
+  if (lC) lC.textContent = `${ratio.c}%`;
+
+  const prevP = document.getElementById('pfc-prev-p');
+  const prevF = document.getElementById('pfc-prev-f');
+  const prevC = document.getElementById('pfc-prev-c');
+  if (prevP) prevP.style.width = `${ratio.p}%`;
+  if (prevF) prevF.style.width = `${ratio.f}%`;
+  if (prevC) prevC.style.width = `${ratio.c}%`;
+
+  // プリセットのアクティブ状態
+  document.querySelectorAll('[data-pfc-preset]').forEach((btn) => {
+    const [pp, pf, pc] = btn.dataset.pfcPreset.split(',').map(Number);
+    btn.classList.toggle('active', pp === ratio.p && pf === ratio.f && pc === ratio.c);
+  });
+
+  // 今日の総消費ベースでの目標グラム数プレビュー
+  const burn = Math.round(Number(activityMap[todayStr]?.totalCaloriesKcal || 0)) + store.getManualWorkoutTotals(todayStr).activeCalories;
+  const targets = calcPfcTargets(burn, state, ratio);
+  const previewText = document.getElementById('pfc-target-preview-text');
+  if (previewText) {
+    previewText.textContent = `目標目安 (${targets.baseKcal.toLocaleString('ja-JP')}kcal): P ${targets.protein}g / F ${targets.fat}g / C ${targets.carbs}g`;
+  }
 }
 
 function renderPfcTriangleSvg(containerEl, totals, targets) {
@@ -1630,6 +1757,83 @@ function setupEvents() {
     haptic(10);
     renderNutritionSection(store.state);
     openSheet('sheet-meal-detail');
+  });
+
+  // 三角形チャートをタップ → PFC週間柱状図＆割合調整シートを開く
+  let draftPfcRatio = getPfcRatio(store.state);
+  const pfcTriangleEl = document.getElementById('pfc-triangle-chart');
+  if (pfcTriangleEl) {
+    pfcTriangleEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      haptic(12);
+      draftPfcRatio = { ...getPfcRatio(store.state) };
+      renderPfcDetailSheet(store.state, draftPfcRatio);
+      openSheet('sheet-pfc-detail');
+    });
+  }
+
+  // PFC プリセットボタン
+  document.getElementById('pfc-preset-row')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-pfc-preset]');
+    if (!btn) return;
+    haptic(10);
+    const [p, f, c] = btn.dataset.pfcPreset.split(',').map(Number);
+    draftPfcRatio = { p, f, c };
+    renderPfcDetailSheet(store.state, draftPfcRatio);
+  });
+
+  // PFC スライダー（どれを動かしても合計100%を自動維持）
+  const syncPfcSlider = (changedKey, rawVal) => {
+    const val = Math.round(Number(rawVal));
+    let { p, f, c } = draftPfcRatio;
+    if (changedKey === 'p') {
+      p = Math.max(10, Math.min(50, val));
+      c = 100 - p - f;
+      if (c < 10) {
+        c = 10;
+        f = Math.max(10, 100 - p - c);
+      } else if (c > 75) {
+        c = 75;
+        f = Math.max(10, 100 - p - c);
+      }
+    } else if (changedKey === 'f') {
+      f = Math.max(10, Math.min(50, val));
+      c = 100 - p - f;
+      if (c < 10) {
+        c = 10;
+        p = Math.max(10, 100 - f - c);
+      } else if (c > 75) {
+        c = 75;
+        p = Math.max(10, 100 - f - c);
+      }
+    } else if (changedKey === 'c') {
+      c = Math.max(10, Math.min(75, val));
+      const rem = 100 - c;
+      const pfSum = Math.max(1, p + f);
+      p = Math.max(10, Math.min(50, Math.round((rem * p) / pfSum)));
+      f = rem - p;
+      if (f < 10) {
+        f = 10;
+        p = rem - f;
+      } else if (f > 50) {
+        f = 50;
+        p = rem - f;
+      }
+    }
+    draftPfcRatio = { p, f, c: 100 - p - f };
+    renderPfcDetailSheet(store.state, draftPfcRatio);
+  };
+
+  document.getElementById('range-ratio-p')?.addEventListener('input', (e) => syncPfcSlider('p', e.target.value));
+  document.getElementById('range-ratio-f')?.addEventListener('input', (e) => syncPfcSlider('f', e.target.value));
+  document.getElementById('range-ratio-c')?.addEventListener('input', (e) => syncPfcSlider('c', e.target.value));
+
+  document.getElementById('form-pfc-ratio')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const saved = store.setPfcRatio(draftPfcRatio);
+    closeAllSheets(false);
+    haptic(20);
+    showToast(`PFC目標割合を P${saved.p}% / F${saved.f}% / C${saved.c}% に更新しました`);
   });
 
   document.getElementById('btn-open-meal-sheet').addEventListener('click', (e) => {
