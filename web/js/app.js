@@ -422,11 +422,169 @@ function renderShopTab() {
   // Apple路線ではショップタブ廃止（互換性のため空関数を維持）
 }
 
+function calcPfcTargets(burnKcal, state) {
+  // 総消費カロリーに対する推奨PFC比率 (P:20% / F:25% / C:55%)
+  // まだ総消費が0の朝イチなどは体重×30kcal（未設定時は2000kcal）を暫定基準にする
+  const weightKg = Number(state?.aiProfile?.weightKg || 0);
+  const isEstimated = !(burnKcal > 0);
+  const baseKcal = isEstimated ? (weightKg > 0 ? Math.round(weightKg * 30) : 2000) : burnKcal;
+  return {
+    baseKcal,
+    isEstimated,
+    protein: Math.max(1, Math.round((baseKcal * 0.20) / 4)),
+    fat: Math.max(1, Math.round((baseKcal * 0.25) / 9)),
+    carbs: Math.max(1, Math.round((baseKcal * 0.55) / 4))
+  };
+}
+
+function renderPfcTriangleSvg(containerEl, totals, targets) {
+  if (!containerEl) return;
+
+  const MAX_PCT = 150;
+  const cx = 150;
+  const cy = 128;
+  const radius = 74;
+
+  // 3頂点: 上 = P, 右下 = F, 左下 = C
+  const axes = [
+    {
+      key: 'protein',
+      short: 'P',
+      label: 'タンパク質',
+      angle: -Math.PI / 2,
+      color: '#FA114F',
+      actual: Math.round(Number(totals.protein || 0)),
+      target: targets.protein,
+      labelX: 150,
+      labelY1: 20,
+      labelY2: 34,
+      anchor: 'middle'
+    },
+    {
+      key: 'fat',
+      short: 'F',
+      label: '脂質',
+      angle: Math.PI / 6, // 30deg
+      color: '#FFD60A',
+      actual: Math.round(Number(totals.fat || 0)),
+      target: targets.fat,
+      labelX: 252,
+      labelY1: 176,
+      labelY2: 190,
+      anchor: 'middle'
+    },
+    {
+      key: 'carbs',
+      short: 'C',
+      label: '炭水化物',
+      angle: (5 * Math.PI) / 6, // 150deg
+      color: '#00D7FF',
+      actual: Math.round(Number(totals.carbs || 0)),
+      target: targets.carbs,
+      labelX: 48,
+      labelY1: 176,
+      labelY2: 190,
+      anchor: 'middle'
+    }
+  ];
+
+  const pointAt = (angle, pct) => {
+    const clamped = Math.max(0, Math.min(MAX_PCT, pct));
+    const r = (radius * clamped) / MAX_PCT;
+    return [cx + Math.cos(angle) * r, cy + Math.sin(angle) * r];
+  };
+
+  const triPoints = (pct) =>
+    axes
+      .map((a) => pointAt(a.angle, pct).map((v) => v.toFixed(1)).join(','))
+      .join(' ');
+
+  // 50%, 100%(基準ライン), 150%(外枠) の同心三角形
+  const grid50 = `<polygon points="${triPoints(50)}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>`;
+  const grid100 = `<polygon points="${triPoints(100)}" fill="rgba(146,232,42,0.05)" stroke="rgba(146,232,42,0.55)" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+  const grid150 = `<polygon points="${triPoints(150)}" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="1.2"/>`;
+
+  // 中心から3頂点への軸線
+  const spokes = axes
+    .map((a) => {
+      const [x, y] = pointAt(a.angle, 150);
+      return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>`;
+    })
+    .join('');
+
+  // 実測データポリゴン
+  const pctList = axes.map((a) => (a.target > 0 ? (a.actual / a.target) * 100 : 0));
+  const hasAny = pctList.some((p) => p > 0);
+  const dataPoints = axes
+    .map((a, idx) => pointAt(a.angle, pctList[idx]).map((v) => v.toFixed(1)).join(','))
+    .join(' ');
+
+  const dataPolygon = hasAny
+    ? `<polygon points="${dataPoints}" fill="url(#pfcTriGrad)" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="2" stroke-linejoin="round"/>`
+    : '';
+
+  // 各頂点のドット
+  const dots = axes
+    .map((a, idx) => {
+      const pct = pctList[idx];
+      const [x, y] = pointAt(a.angle, pct);
+      const isOver = pct > 115;
+      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${hasAny ? 4.2 : 2.5}" fill="${a.color}" stroke="${isOver ? '#FF453A' : '#1C1C1E'}" stroke-width="1.6"/>`;
+    })
+    .join('');
+
+  // 目盛りラベル (0%, 100%, 150%)
+  const [, y100] = pointAt(-Math.PI / 2, 100);
+  const [, y150] = pointAt(-Math.PI / 2, 150);
+  const scaleLabels = `
+    <text x="${cx}" y="${(cy + 4).toFixed(1)}" text-anchor="middle" fill="rgba(255,255,255,0.45)" font-size="9" font-weight="700">0%</text>
+    <text x="${(cx + 6).toFixed(1)}" y="${(y100 + 3).toFixed(1)}" text-anchor="start" fill="#92E82A" font-size="9.5" font-weight="700">100%</text>
+    <text x="${(cx + 6).toFixed(1)}" y="${(y150 + 4).toFixed(1)}" text-anchor="start" fill="rgba(255,255,255,0.45)" font-size="9" font-weight="600">150%</text>
+  `;
+
+  // 各頂点の栄養素ラベル（％と g/目標g）
+  const vertexLabels = axes
+    .map((a, idx) => {
+      const pct = Math.round(pctList[idx]);
+      const pctColor = pct > 120 ? '#FF9F0A' : a.color;
+      return `
+        <text x="${a.labelX}" y="${a.labelY1}" text-anchor="${a.anchor}" fill="#F5F5F7" font-size="11.5" font-weight="700">
+          ${a.short} <tspan fill="${pctColor}">${pct}%</tspan>
+        </text>
+        <text x="${a.labelX}" y="${a.labelY2}" text-anchor="${a.anchor}" fill="#8E8E93" font-size="9.8" font-weight="600">
+          ${a.actual} / ${a.target}g
+        </text>
+      `;
+    })
+    .join('');
+
+  containerEl.innerHTML = `
+    <svg viewBox="0 0 300 205" class="pfc-triangle-svg" role="img" aria-label="PFCバランス三角形チャート（中心0%、最大150%）">
+      <defs>
+        <linearGradient id="pfcTriGrad" x1="50%" y1="0%" x2="50%" y2="100%">
+          <stop offset="0%" stop-color="#FA114F" stop-opacity="0.45"/>
+          <stop offset="55%" stop-color="#FFD60A" stop-opacity="0.32"/>
+          <stop offset="100%" stop-color="#00D7FF" stop-opacity="0.42"/>
+        </linearGradient>
+      </defs>
+      ${grid150}
+      ${grid100}
+      ${grid50}
+      ${spokes}
+      ${dataPolygon}
+      ${dots}
+      ${scaleLabels}
+      ${vertexLabels}
+    </svg>
+  `;
+}
+
 function renderNutritionSection(state) {
   const todayStr = formatLocalDate();
   const totals = store.getMealTotals(todayStr);
   const meals = store.getMealsForDate(todayStr);
   const burn = Math.round(Number(activityMap[todayStr]?.totalCaloriesKcal || 0)) + store.getManualWorkoutTotals(todayStr).activeCalories;
+  const targets = calcPfcTargets(burn, state);
 
   document.getElementById('val-intake-kcal').textContent = totals.calories.toLocaleString('ja-JP');
   document.getElementById('val-burn-kcal').textContent = burn.toLocaleString('ja-JP');
@@ -444,6 +602,22 @@ function renderNutritionSection(state) {
   document.getElementById('val-p').textContent = totals.protein;
   document.getElementById('val-f').textContent = totals.fat;
   document.getElementById('val-c').textContent = totals.carbs;
+
+  const pTgtEl = document.getElementById('val-p-target');
+  const fTgtEl = document.getElementById('val-f-target');
+  const cTgtEl = document.getElementById('val-c-target');
+  if (pTgtEl) pTgtEl.textContent = `/${targets.protein}g`;
+  if (fTgtEl) fTgtEl.textContent = `/${targets.fat}g`;
+  if (cTgtEl) cTgtEl.textContent = `/${targets.carbs}g`;
+
+  renderPfcTriangleSvg(document.getElementById('pfc-triangle-chart'), totals, targets);
+  const metaEl = document.getElementById('pfc-triangle-meta');
+  if (metaEl) {
+    const basisText = targets.isEstimated
+      ? `推定消費 ${targets.baseKcal.toLocaleString('ja-JP')}kcal 基準`
+      : `総消費 ${targets.baseKcal.toLocaleString('ja-JP')}kcal 基準`;
+    metaEl.textContent = `${basisText} ・ 破線=100% / 外枠=150% (P20:F25:C55)`;
+  }
 
   const countPill = document.getElementById('meal-count-pill');
   if (countPill) countPill.textContent = `${meals.length}件 ›`;
