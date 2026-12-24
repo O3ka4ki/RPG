@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/style.css?v=27">
+  <link rel="stylesheet" href="css/style.css?v=28">
 </head>
 <body>
 
@@ -131,14 +131,8 @@
             <strong class="mini-metric-val tabular" id="val-balance-kcal">--</strong>
           </div>
         </div>
-        <div class="pfc-triangle-wrap">
+        <div class="pfc-triangle-wrap" style="margin-bottom: 0;">
           <div class="pfc-triangle-chart" id="pfc-triangle-chart"></div>
-          <div class="pfc-triangle-meta tabular" id="pfc-triangle-meta">総消費基準 (P20% / F25% / C55%)</div>
-        </div>
-        <div class="pfc-row" style="margin-bottom: 0;">
-          <div class="pfc-chip"><span class="pfc-dot dot-p"></span>P <strong class="tabular" id="val-p">0</strong><span class="pfc-target tabular" id="val-p-target"></span></div>
-          <div class="pfc-chip"><span class="pfc-dot dot-f"></span>F <strong class="tabular" id="val-f">0</strong><span class="pfc-target tabular" id="val-f-target"></span></div>
-          <div class="pfc-chip"><span class="pfc-dot dot-c"></span>C <strong class="tabular" id="val-c">0</strong><span class="pfc-target tabular" id="val-c-target"></span></div>
         </div>
       </section>
 
@@ -927,7 +921,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=27"></script>
+  <script type="module" src="js/app.js?v=28"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -938,7 +932,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=27').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=28').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>
