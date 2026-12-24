@@ -1029,7 +1029,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=36"></script>
+  <script type="module" src="js/app.js?v=37"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -1040,7 +1040,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=36').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=37').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>
