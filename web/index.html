@@ -742,7 +742,7 @@
       <div class="pfc-preset-row" id="pfc-preset-row">
         <button type="button" class="pfc-preset-btn" data-pfc-preset="20,25,55">標準<small>20/25/55</small></button>
         <button type="button" class="pfc-preset-btn" data-pfc-preset="25,20,55">高タンパク<small>25/20/55</small></button>
-        <button type="button" class="pfc-preset-btn" data-pfc-preset="30,15,55">減量<small>30/15/55</small></button>
+        <button type="button" class="pfc-preset-btn" data-pfc-preset="30,20,50">減量<small>30/20/50</small></button>
         <button type="button" class="pfc-preset-btn" data-pfc-preset="25,35,40">糖質控えめ<small>25/35/40</small></button>
       </div>
 
@@ -990,7 +990,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=30"></script>
+  <script type="module" src="js/app.js?v=31"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -1001,7 +1001,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=30').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=31').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>
