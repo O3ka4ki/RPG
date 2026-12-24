@@ -634,9 +634,14 @@ function renderPfcTriangleSvg(containerEl, totals, targets) {
       .map((a) => pointAt(a.angle, pct).map((v) => v.toFixed(1)).join(','))
       .join(' ');
 
-  // 100%〜150%の「摂りすぎゾーン」をうっすら赤系で表現（150%外枠の塗り＋100%内側で上書き）
-  const grid150 = `<polygon points="${triPoints(150)}" fill="rgba(255,69,58,0.10)" stroke="rgba(255,69,58,0.50)" stroke-width="1.3"/>`;
-  const grid100 = `<polygon points="${triPoints(100)}" fill="#1C1C1E" stroke="rgba(146,232,42,0.75)" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+  // 実測データ達成率（F または C が 100% を超えたときだけ 150% 外周ゾーンを赤く強調）
+  const pctList = axes.map((a) => (a.target > 0 ? (a.actual / a.target) * 100 : 0));
+  const isCfOver = pctList[1] > 100 || pctList[2] > 100;
+
+  const grid150 = isCfOver
+    ? `<polygon points="${triPoints(150)}" fill="rgba(255,69,58,0.14)" stroke="rgba(255,69,58,0.60)" stroke-width="1.4"/>`
+    : `<polygon points="${triPoints(150)}" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1.2"/>`;
+  const grid100 = `<polygon points="${triPoints(100)}" fill="${isCfOver ? '#1C1C1E' : 'none'}" stroke="rgba(146,232,42,0.75)" stroke-width="1.6" stroke-dasharray="4 3"/>`;
   const grid50 = `<polygon points="${triPoints(50)}" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="1"/>`;
 
   // 中心から3頂点への軸線
@@ -648,7 +653,6 @@ function renderPfcTriangleSvg(containerEl, totals, targets) {
     .join('');
 
   // 実測データポリゴン
-  const pctList = axes.map((a) => (a.target > 0 ? (a.actual / a.target) * 100 : 0));
   const hasAny = pctList.some((p) => p > 0);
   const dataPoints = axes
     .map((a, idx) => pointAt(a.angle, pctList[idx]).map((v) => v.toFixed(1)).join(','))
@@ -658,13 +662,13 @@ function renderPfcTriangleSvg(containerEl, totals, targets) {
     ? `<polygon points="${dataPoints}" fill="url(#pfcTriGrad)" stroke="#FFFFFF" stroke-opacity="0.88" stroke-width="2" stroke-linejoin="round"/>`
     : '';
 
-  // 各頂点のドット
+  // 各頂点のドット（F または C が 100% 超えのときのみ赤警告）
   const dots = axes
     .map((a, idx) => {
       const pct = pctList[idx];
       const [x, y] = pointAt(a.angle, pct);
-      const isOver = pct > 105;
-      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${hasAny ? 4.3 : 2.5}" fill="${isOver ? '#FF453A' : a.color}" stroke="#1C1C1E" stroke-width="1.6"/>`;
+      const isWarn = idx > 0 && pct > 100;
+      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${hasAny ? 4.3 : 2.5}" fill="${isWarn ? '#FF453A' : a.color}" stroke="#1C1C1E" stroke-width="1.6"/>`;
     })
     .join('');
 
@@ -674,19 +678,19 @@ function renderPfcTriangleSvg(containerEl, totals, targets) {
   const scaleLabels = `
     <text x="${cx}" y="${(cy + 4).toFixed(1)}" text-anchor="middle" fill="rgba(255,255,255,0.45)" font-size="9" font-weight="700">0%</text>
     <text x="${(cx + 6).toFixed(1)}" y="${(y100 + 3).toFixed(1)}" text-anchor="start" fill="#92E82A" font-size="9.5" font-weight="700">100%</text>
-    <text x="${(cx + 6).toFixed(1)}" y="${(y150 + 3).toFixed(1)}" text-anchor="start" fill="#FF6961" font-size="9" font-weight="700">150%</text>
+    <text x="${(cx + 6).toFixed(1)}" y="${(y150 + 3).toFixed(1)}" text-anchor="start" fill="${isCfOver ? '#FF6961' : 'rgba(255,255,255,0.45)'}" font-size="9" font-weight="700">150%</text>
   `;
 
   // 各頂点の栄養素ラベル（％と g/目標g）
   const vertexLabels = axes
     .map((a, idx) => {
       const pct = Math.round(pctList[idx]);
-      const pctColor = pct > 110 ? '#FF453A' : a.color;
+      const pctColor = idx > 0 && pct > 100 ? '#FF453A' : a.color;
       return `
-        <text x="${a.labelX}" y="${a.labelY1}" text-anchor="${a.anchor}" fill="#F5F5F7" font-size="11.5" font-weight="700">
+        <text x="${a.labelX}" y="${a.labelY1}" text-anchor="${a.anchor}" fill="#F5F5F7" font-size="12" font-weight="700">
           ${a.short} <tspan fill="${pctColor}">${pct}%</tspan>
         </text>
-        <text x="${a.labelX}" y="${a.labelY2}" text-anchor="${a.anchor}" fill="#8E8E93" font-size="9.8" font-weight="600">
+        <text x="${a.labelX}" y="${a.labelY2}" text-anchor="${a.anchor}" fill="#8E8E93" font-size="10.2" font-weight="600">
           ${a.actual} / ${a.target}g
         </text>
       `;
@@ -694,7 +698,7 @@ function renderPfcTriangleSvg(containerEl, totals, targets) {
     .join('');
 
   containerEl.innerHTML = `
-    <svg viewBox="0 0 300 202" class="pfc-triangle-svg" role="img" aria-label="PFCバランス三角形チャート（中心0%、最大150%）">
+    <svg viewBox="10 2 280 198" class="pfc-triangle-svg" role="img" aria-label="PFCバランス三角形チャート（中心0%、最大150%）">
       <defs>
         <linearGradient id="pfcTriGrad" x1="50%" y1="0%" x2="50%" y2="100%">
           <stop offset="0%" stop-color="#FA114F" stop-opacity="0.45"/>

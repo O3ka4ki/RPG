@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/style.css?v=29">
+  <link rel="stylesheet" href="css/style.css?v=30">
 </head>
 <body>
 
@@ -117,22 +117,22 @@
             <span class="muted-label" id="meal-count-pill">0件 ›</span>
           </div>
         </div>
-        <div class="calorie-balance-grid">
-          <div class="mini-metric">
-            <span class="mini-metric-label">摂取カロリー</span>
-            <strong class="mini-metric-val color-gold tabular"><span id="val-intake-kcal">0</span> <small>kcal</small></strong>
-          </div>
-          <div class="mini-metric">
-            <span class="mini-metric-label">総消費カロリー</span>
-            <strong class="mini-metric-val color-move tabular"><span id="val-burn-kcal">0</span> <small>kcal</small></strong>
-          </div>
-          <div class="mini-metric">
-            <span class="mini-metric-label">収支バランス</span>
-            <strong class="mini-metric-val tabular" id="val-balance-kcal">--</strong>
-          </div>
-        </div>
-        <div class="pfc-triangle-wrap" style="margin-bottom: 0;">
+        <div class="nutrition-split-layout">
           <div class="pfc-triangle-chart" id="pfc-triangle-chart"></div>
+          <div class="nutrition-metrics-stack">
+            <div class="mini-metric">
+              <span class="mini-metric-label">摂取カロリー</span>
+              <strong class="mini-metric-val color-gold tabular"><span id="val-intake-kcal">0</span> <small>kcal</small></strong>
+            </div>
+            <div class="mini-metric">
+              <span class="mini-metric-label">総消費カロリー</span>
+              <strong class="mini-metric-val color-move tabular"><span id="val-burn-kcal">0</span> <small>kcal</small></strong>
+            </div>
+            <div class="mini-metric">
+              <span class="mini-metric-label">収支バランス</span>
+              <strong class="mini-metric-val tabular" id="val-balance-kcal">--</strong>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -990,7 +990,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=29"></script>
+  <script type="module" src="js/app.js?v=30"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -1001,7 +1001,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=29').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=30').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>

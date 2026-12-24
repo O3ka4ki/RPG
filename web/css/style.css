@@ -2369,7 +2369,41 @@ html, body {
   pointer-events: none;
 }
 
-/* PFC Triangle Balance Chart (0% - 150%) */
+/* PFC Triangle Balance Chart (0% - 150%) & Split Layout */
+.nutrition-split-layout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nutrition-split-layout .pfc-triangle-chart {
+  flex: 1.55;
+  min-width: 0;
+  max-width: none;
+}
+
+.nutrition-metrics-stack {
+  flex: 1;
+  min-width: 108px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.nutrition-metrics-stack .mini-metric {
+  padding: 8px 10px;
+  text-align: left;
+  align-items: flex-start;
+}
+
+.nutrition-metrics-stack .mini-metric-label {
+  font-size: 0.66rem;
+}
+
+.nutrition-metrics-stack .mini-metric-val {
+  font-size: 0.92rem;
+}
+
 .pfc-triangle-wrap {
   margin: 10px 0 8px;
   display: flex;
@@ -2379,7 +2413,6 @@ html, body {
 
 .pfc-triangle-chart {
   width: 100%;
-  max-width: 280px;
   cursor: pointer;
   border-radius: 14px;
   transition: transform 0.14s ease, background 0.14s ease;
