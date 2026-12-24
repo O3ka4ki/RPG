@@ -2373,35 +2373,36 @@ html, body {
 .nutrition-split-layout {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
 }
 
 .nutrition-split-layout .pfc-triangle-chart {
-  flex: 1.55;
+  flex: 1 1 auto;
   min-width: 0;
   max-width: none;
 }
 
 .nutrition-metrics-stack {
-  flex: 1;
-  min-width: 108px;
+  flex: 0 0 auto;
+  width: auto;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
 }
 
 .nutrition-metrics-stack .mini-metric {
-  padding: 8px 10px;
+  padding: 6px 8px;
   text-align: left;
   align-items: flex-start;
+  white-space: nowrap;
 }
 
 .nutrition-metrics-stack .mini-metric-label {
-  font-size: 0.66rem;
+  font-size: 0.62rem;
 }
 
 .nutrition-metrics-stack .mini-metric-val {
-  font-size: 0.92rem;
+  font-size: 0.86rem;
 }
 
 .pfc-triangle-wrap {
@@ -2876,27 +2877,27 @@ html, body {
   box-shadow: 0 0 10px rgba(255, 255, 255, 0.22);
 }
 
-/* Google-Colored 2-Ring Activity Styles (Move = Blue, Steps = Green) */
+/* Google-Colored 2-Ring Activity Styles (Bright Move Blue + Bright Steps Green) */
 .ring-g-move-bg {
-  stroke: rgba(66, 133, 244, 0.20);
+  stroke: rgba(77, 163, 255, 0.22);
   stroke-width: 17;
 }
 .ring-g-move {
-  stroke: #4285F4;
+  stroke: #4DA3FF;
   stroke-width: 17;
-  filter: drop-shadow(0 0 6px rgba(66, 133, 244, 0.45));
+  filter: drop-shadow(0 0 8px rgba(77, 163, 255, 0.60));
 }
 .ring-g-steps-bg {
-  stroke: rgba(52, 168, 83, 0.20);
+  stroke: rgba(76, 224, 122, 0.22);
   stroke-width: 17;
 }
 .ring-g-steps {
-  stroke: #34A853;
+  stroke: #4CE07A;
   stroke-width: 17;
-  filter: drop-shadow(0 0 6px rgba(52, 168, 83, 0.45));
+  filter: drop-shadow(0 0 8px rgba(76, 224, 122, 0.60));
 }
-.color-g-blue { color: #8AB4F8; }
-.color-g-green { color: #81C995; }
+.color-g-blue { color: #79C0FF; }
+.color-g-green { color: #6EEB94; }
 
 .rings-stats-2 {
   gap: 16px;

@@ -613,9 +613,9 @@ function renderPfcTriangleSvg(containerEl, totals, targets) {
   if (!containerEl) return;
 
   const MAX_PCT = 150;
-  const cx = 150;
-  const cy = 126;
-  const radius = 78;
+  const cx = 140;
+  const cy = 123;
+  const radius = 90;
 
   // 非線形スケール: 0〜100%を半径の80%まで大きく使い、100〜150%を外側20%の「摂りすぎゾーン」に配置
   const pctToRadius = (pct) => {
@@ -626,7 +626,7 @@ function renderPfcTriangleSvg(containerEl, totals, targets) {
     return radius * (0.80 + 0.20 * ((clamped - 100) / 50));
   };
 
-  // 3頂点: 上 = P, 右下 = F, 左下 = C
+  // 3頂点: 上 = P, 右下 = F, 左下 = C（余白をギリギリまで詰めて最大サイズで描画）
   const axes = [
     {
       key: 'protein',
@@ -636,9 +636,9 @@ function renderPfcTriangleSvg(containerEl, totals, targets) {
       color: '#FA114F',
       actual: Math.round(Number(totals.protein || 0)),
       target: targets.protein,
-      labelX: 150,
-      labelY1: 18,
-      labelY2: 32,
+      labelX: 140,
+      labelY1: 14,
+      labelY2: 26,
       anchor: 'middle'
     },
     {
@@ -649,9 +649,9 @@ function renderPfcTriangleSvg(containerEl, totals, targets) {
       color: '#FFD60A',
       actual: Math.round(Number(totals.fat || 0)),
       target: targets.fat,
-      labelX: 250,
-      labelY1: 175,
-      labelY2: 189,
+      labelX: 214,
+      labelY1: 183,
+      labelY2: 195,
       anchor: 'middle'
     },
     {
@@ -662,9 +662,9 @@ function renderPfcTriangleSvg(containerEl, totals, targets) {
       color: '#00D7FF',
       actual: Math.round(Number(totals.carbs || 0)),
       target: targets.carbs,
-      labelX: 50,
-      labelY1: 175,
-      labelY2: 189,
+      labelX: 66,
+      labelY1: 183,
+      labelY2: 195,
       anchor: 'middle'
     }
   ];
@@ -743,7 +743,7 @@ function renderPfcTriangleSvg(containerEl, totals, targets) {
     .join('');
 
   containerEl.innerHTML = `
-    <svg viewBox="10 2 280 198" class="pfc-triangle-svg" role="img" aria-label="PFCバランス三角形チャート（中心0%、最大150%）">
+    <svg viewBox="26 2 228 197" class="pfc-triangle-svg" role="img" aria-label="PFCバランス三角形チャート（中心0%、最大150%）">
       <defs>
         <linearGradient id="pfcTriGrad" x1="50%" y1="0%" x2="50%" y2="100%">
           <stop offset="0%" stop-color="#FA114F" stop-opacity="0.45"/>
