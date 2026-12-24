@@ -162,9 +162,14 @@ class CalendarService {
       throw new Error(`Calendar一覧取得エラー (HTTP ${listRes.status}): ${txt.slice(0, 120)}`);
     }
     const listData = await listRes.json();
-    const calendars = (listData.items || []).filter(
-      (c) => !c.deleted && !String(c.id || '').includes('#holiday@group.v.calendar.google.com')
-    );
+    const EXCLUDED_CALENDAR_NAMES = ['家族共有用'];
+    const calendars = (listData.items || []).filter((c) => {
+      if (c.deleted) return false;
+      if (String(c.id || '').includes('#holiday@group.v.calendar.google.com')) return false;
+      const name = String(c.summaryOverride || c.summary || '').trim();
+      if (EXCLUDED_CALENDAR_NAMES.some((ex) => name === ex || name.includes(ex))) return false;
+      return true;
+    });
 
     const params = new URLSearchParams({
       timeMin: start.toISOString(),
