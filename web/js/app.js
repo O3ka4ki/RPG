@@ -463,7 +463,7 @@ function calcPfcTargets(burnKcal, state, overrideRatio = null) {
   const isEstimated = !(burnKcal > 0);
   const baseKcal = isEstimated ? (weightKg > 0 ? Math.round(weightKg * 30) : 2000) : burnKcal;
   const offset = Number(ratio.calorieOffset || 0);
-  const targetKcal = Math.max(1000, baseKcal + offset);
+  const targetKcal = Math.max(600, baseKcal + offset);
   return {
     baseKcal,
     targetKcal,
@@ -901,11 +901,26 @@ function renderNutritionSection(state) {
   const targets = calcPfcTargets(burn, state);
 
   document.getElementById('val-intake-kcal').textContent = totals.calories.toLocaleString('ja-JP');
-  document.getElementById('val-burn-kcal').textContent = burn.toLocaleString('ja-JP');
+
+  const offset = Number(targets.offset || 0);
+  const burnLabelEl = document.getElementById('label-burn-kcal');
+  const balLabelEl = document.getElementById('label-balance-kcal');
+  const effectiveGoalKcal = burn > 0 ? Math.max(600, burn + offset) : 0;
+
+  if (offset !== 0 && burn > 0) {
+    if (burnLabelEl) burnLabelEl.textContent = `目標摂取 (${offset > 0 ? '+' : ''}${offset})`;
+    if (balLabelEl) balLabelEl.textContent = '目標との差';
+    document.getElementById('val-burn-kcal').textContent = effectiveGoalKcal.toLocaleString('ja-JP');
+  } else {
+    if (burnLabelEl) burnLabelEl.textContent = '総消費カロリー';
+    if (balLabelEl) balLabelEl.textContent = '収支バランス';
+    document.getElementById('val-burn-kcal').textContent = burn.toLocaleString('ja-JP');
+  }
 
   const balEl = document.getElementById('val-balance-kcal');
   if (burn > 0 || totals.calories > 0) {
-    const diff = totals.calories - burn;
+    const compareBase = offset !== 0 && burn > 0 ? effectiveGoalKcal : burn;
+    const diff = totals.calories - compareBase;
     balEl.textContent = `${diff >= 0 ? '+' : ''}${diff.toLocaleString('ja-JP')} kcal`;
     balEl.style.color = diff <= 0 ? '#92E82A' : '#FF9F0A';
   } else {
@@ -2107,10 +2122,12 @@ function setupEvents() {
     draftPfcRatio = { ...draftPfcRatio, calorieOffset: Number(btn.dataset.calOffset) };
     renderPfcDetailSheet(store.state, draftPfcRatio);
   });
-  document.getElementById('range-cal-offset')?.addEventListener('input', (e) => {
+  const onCalOffsetChange = (e) => {
     draftPfcRatio = { ...draftPfcRatio, calorieOffset: Number(e.target.value) };
     renderPfcDetailSheet(store.state, draftPfcRatio);
-  });
+  };
+  document.getElementById('range-cal-offset')?.addEventListener('input', onCalOffsetChange);
+  document.getElementById('range-cal-offset')?.addEventListener('change', onCalOffsetChange);
 
   // PFC スライダー（どれを動かしても合計100%を自動維持）
   const syncPfcSlider = (changedKey, rawVal) => {

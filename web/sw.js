@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rpg-status-v41';
+const CACHE_NAME = 'rpg-status-v42';
 const ASSETS = [
   './',
   './index.html',
