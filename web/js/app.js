@@ -92,6 +92,13 @@ function openSheet(id) {
   document.querySelectorAll('.sheet-backdrop').forEach((s) => s.classList.remove('active'));
   const el = document.getElementById(id);
   if (el) {
+    const sheet = el.querySelector('.apple-sheet');
+    if (sheet) {
+      sheet.style.transition = '';
+      sheet.style.transform = '';
+      sheet.scrollTop = 0;
+    }
+    el.style.backgroundColor = '';
     el.classList.add('active');
     if (!alreadyOpen) pushBackLayer(`sheet:${id}`);
   }
@@ -99,10 +106,110 @@ function openSheet(id) {
 
 function closeAllSheets(fromPopState = false) {
   const wasOpen = Boolean(getActiveSheet());
-  document.querySelectorAll('.sheet-backdrop').forEach((s) => s.classList.remove('active'));
+  document.querySelectorAll('.sheet-backdrop').forEach((s) => {
+    s.classList.remove('active');
+    s.style.backgroundColor = '';
+    const sheet = s.querySelector('.apple-sheet');
+    if (sheet) {
+      sheet.style.transition = '';
+      sheet.style.transform = '';
+    }
+  });
   if (wasOpen && !fromPopState) {
     popBackLayerSilently();
   }
+}
+
+function initSheetSwipeToDismiss() {
+  document.querySelectorAll('.sheet-backdrop .apple-sheet').forEach((sheet) => {
+    const backdrop = sheet.closest('.sheet-backdrop');
+    let startY = 0;
+    let startX = 0;
+    let startTime = 0;
+    let currentDy = 0;
+    let tracking = false;
+    let dragging = false;
+
+    sheet.addEventListener(
+      'touchstart',
+      (e) => {
+        if (e.touches.length !== 1) return;
+        // スライダー操作や横スクロール要素は邪魔しない
+        if (e.target.closest('input[type="range"], select, textarea')) return;
+        const onHandleOrHeader = Boolean(e.target.closest('.sheet-handle, .sheet-header'));
+        if (!onHandleOrHeader && sheet.scrollTop > 2) return;
+
+        startY = e.touches[0].clientY;
+        startX = e.touches[0].clientX;
+        startTime = Date.now();
+        currentDy = 0;
+        tracking = true;
+        dragging = false;
+      },
+      { passive: true }
+    );
+
+    sheet.addEventListener(
+      'touchmove',
+      (e) => {
+        if (!tracking || e.touches.length !== 1) return;
+        const dy = e.touches[0].clientY - startY;
+        const dx = e.touches[0].clientX - startX;
+
+        if (!dragging) {
+          // 横方向や上方向（スクロール）ならスワイプ閉じをキャンセル
+          if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8) {
+            tracking = false;
+            return;
+          }
+          if (dy < 6) return;
+          dragging = true;
+          sheet.style.transition = 'none';
+        }
+
+        if (dy > 0) {
+          currentDy = dy;
+          if (e.cancelable) e.preventDefault();
+          sheet.style.transform = `translateY(${dy}px)`;
+          if (backdrop) {
+            const alpha = Math.max(0.08, 0.62 * (1 - dy / 360));
+            backdrop.style.backgroundColor = `rgba(0, 0, 0, ${alpha.toFixed(2)})`;
+          }
+        }
+      },
+      { passive: false }
+    );
+
+    const finishDrag = () => {
+      if (!tracking) return;
+      tracking = false;
+      if (!dragging) return;
+      dragging = false;
+
+      const elapsed = Math.max(1, Date.now() - startTime);
+      const velocity = currentDy / elapsed; // px/ms
+      const shouldClose = currentDy > 85 || (currentDy > 35 && velocity > 0.45);
+
+      if (shouldClose) {
+        haptic(8);
+        sheet.style.transition = 'transform 0.2s ease-out';
+        sheet.style.transform = 'translateY(100%)';
+        setTimeout(() => closeAllSheets(false), 160);
+      } else {
+        sheet.style.transition = 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)';
+        sheet.style.transform = 'translateY(0)';
+        if (backdrop) backdrop.style.backgroundColor = '';
+        setTimeout(() => {
+          sheet.style.transition = '';
+          sheet.style.transform = '';
+        }, 250);
+      }
+      currentDy = 0;
+    };
+
+    sheet.addEventListener('touchend', finishDrag, { passive: true });
+    sheet.addEventListener('touchcancel', finishDrag, { passive: true });
+  });
 }
 
 function switchTab(next, fromPopState = false) {
@@ -1606,6 +1713,8 @@ function openEditNodeSheet(node = null) {
 // EVENT WIRING
 // ==========================================================================
 function setupEvents() {
+  initSheetSwipeToDismiss();
+
   // Settings sheet trigger
   document.getElementById('btn-open-settings')?.addEventListener('click', () => {
     haptic(10);
