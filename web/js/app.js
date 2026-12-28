@@ -2451,21 +2451,31 @@ function setupEvents() {
     };
 
     const onKcalInput = () => {
-      resetAnchor();
       if (mode === 'off') return;
       const targetKcal = num(kcalEl);
       const p = num(pEl);
       const f = num(fEl);
       const c = num(cEl);
-      const curKcal = p * 4 + f * 9 + c * 4;
 
-      if (curKcal > 0) {
-        // 現在の P/F/C 比率を保ったままスケーリング
-        const scale = targetKcal / curKcal;
-        pEl.value = Math.round(p * scale);
-        fEl.value = Math.round(f * scale);
-        cEl.value = Math.round(c * scale);
-      } else if (targetKcal > 0) {
+      // カロリーを連続で ±10 変更しても整数丸めで F 等が動かなくならないようアンカーを保持
+      if (!lockAnchor || lockAnchor.key !== 'kcal') {
+        const curMacroKcal = p * 4 + f * 9 + c * 4;
+        lockAnchor = { key: 'kcal', baseKcal: curMacroKcal, p, f, c };
+      }
+
+      if (targetKcal <= 0) {
+        pEl.value = 0;
+        fEl.value = 0;
+        cEl.value = 0;
+        return;
+      }
+
+      if (lockAnchor.baseKcal > 0) {
+        const scale = targetKcal / lockAnchor.baseKcal;
+        pEl.value = Math.round(lockAnchor.p * scale);
+        fEl.value = Math.round(lockAnchor.f * scale);
+        cEl.value = Math.round(lockAnchor.c * scale);
+      } else {
         // すべて0なら設定中の目標PFC比率で初期配分
         const r = getPfcRatio(store.state);
         pEl.value = Math.round((targetKcal * (r.p / 100)) / 4);
