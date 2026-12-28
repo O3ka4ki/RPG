@@ -2920,3 +2920,44 @@ html, body {
   font-weight: 700;
   color: var(--text-secondary);
 }
+
+/* Number Stepper with Long-Press Support */
+.num-stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.num-stepper input[type="number"] {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.step-btn {
+  width: 34px;
+  height: 38px;
+  flex-shrink: 0;
+  border: 0.5px solid var(--border-hairline);
+  border-radius: 10px;
+  background: var(--bg-surface-2);
+  color: var(--text-primary);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition: background 0.1s ease, transform 0.08s ease;
+}
+
+.step-btn:active {
+  background: var(--bg-surface-3);
+  transform: scale(0.93);
+}

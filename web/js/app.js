@@ -134,8 +134,8 @@ function initSheetSwipeToDismiss() {
       'touchstart',
       (e) => {
         if (e.touches.length !== 1) return;
-        // スライダー操作や横スクロール要素は邪魔しない
-        if (e.target.closest('input[type="range"], select, textarea')) return;
+        // スライダーやステッパーボタン長押し操作は邪魔しない
+        if (e.target.closest('input[type="range"], select, textarea, .step-btn')) return;
         const onHandleOrHeader = Boolean(e.target.closest('.sheet-handle, .sheet-header'));
         if (!onHandleOrHeader && sheet.scrollTop > 2) return;
 
@@ -2383,61 +2383,40 @@ function setupEvents() {
         return;
       }
 
-      // mode === 'lock': カロリー固定（増やした分だけ他を減らす / 減らした分だけ他を増やす）
+      // mode === 'lock': カロリー固定（1つを増減したら、残り2つの両方を比率に応じて同時に増減する）
       const fixedKcal = num(kcalEl);
       if (fixedKcal <= 0) {
         kcalEl.value = Math.round(p * 4 + f * 9 + c * 4);
         return;
       }
 
+      const distributeTwo = (remKcal, elA, kpgA, valA, elB, kpgB, valB) => {
+        if (remKcal <= 0) {
+          elA.value = 0;
+          elB.value = 0;
+          return false;
+        }
+        const aKcal = valA * kpgA;
+        const bKcal = valB * kpgB;
+        const sumAB = aKcal + bKcal;
+        const ratioA = sumAB > 0 ? aKcal / sumAB : 0.5;
+        const newA = Math.max(0, Math.round((remKcal * ratioA) / kpgA));
+        const remAfterA = Math.max(0, remKcal - newA * kpgA);
+        const newB = Math.max(0, Math.round(remAfterA / kpgB));
+        elA.value = newA;
+        elB.value = newB;
+        return true;
+      };
+
       if (changedKey === 'p') {
-        const rem = fixedKcal - p * 4;
-        if (rem <= 0) {
-          fEl.value = 0;
-          cEl.value = 0;
-          kcalEl.value = Math.round(p * 4);
-          return;
-        }
-        // まず C で吸収し、C が 0 を割る分だけ F から引く
-        const fKcal = f * 9;
-        if (rem >= fKcal) {
-          cEl.value = Math.round((rem - fKcal) / 4);
-        } else {
-          cEl.value = 0;
-          fEl.value = Math.round(rem / 9);
-        }
+        const ok = distributeTwo(fixedKcal - p * 4, fEl, 9, f, cEl, 4, c);
+        if (!ok) kcalEl.value = Math.round(p * 4);
       } else if (changedKey === 'f') {
-        const rem = fixedKcal - f * 9;
-        if (rem <= 0) {
-          pEl.value = 0;
-          cEl.value = 0;
-          kcalEl.value = Math.round(f * 9);
-          return;
-        }
-        // まず C で吸収し、足りなければ P から引く
-        const pKcal = p * 4;
-        if (rem >= pKcal) {
-          cEl.value = Math.round((rem - pKcal) / 4);
-        } else {
-          cEl.value = 0;
-          pEl.value = Math.round(rem / 4);
-        }
+        const ok = distributeTwo(fixedKcal - f * 9, pEl, 4, p, cEl, 4, c);
+        if (!ok) kcalEl.value = Math.round(f * 9);
       } else if (changedKey === 'c') {
-        const rem = fixedKcal - c * 4;
-        if (rem <= 0) {
-          pEl.value = 0;
-          fEl.value = 0;
-          kcalEl.value = Math.round(c * 4);
-          return;
-        }
-        // まず F で吸収し、足りなければ P から引く
-        const pKcal = p * 4;
-        if (rem >= pKcal) {
-          fEl.value = Math.round((rem - pKcal) / 9);
-        } else {
-          fEl.value = 0;
-          pEl.value = Math.round(rem / 4);
-        }
+        const ok = distributeTwo(fixedKcal - c * 4, pEl, 4, p, fEl, 9, f);
+        if (!ok) kcalEl.value = Math.round(c * 4);
       }
     };
 
@@ -2487,6 +2466,61 @@ function setupEvents() {
     fId: 'input-fav-f',
     cId: 'input-fav-c'
   });
+
+  // ＋/− ステッパーボタン（タップ＆長押し連続増減・自動加速対応）
+  (() => {
+    let holdTimer = null;
+    let repeatTimer = null;
+    let repeatCount = 0;
+
+    const stopRepeat = () => {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+      if (repeatTimer) { clearTimeout(repeatTimer); repeatTimer = null; }
+      repeatCount = 0;
+    };
+
+    const applyStep = (btn) => {
+      const targetId = btn.dataset.stepTarget;
+      const delta = Number(btn.dataset.stepDelta || 0);
+      const input = document.getElementById(targetId);
+      if (!input || !delta) return;
+      const cur = Math.max(0, Number(input.value) || 0);
+      const next = Math.max(0, cur + delta);
+      if (next === cur && delta < 0) return;
+      input.value = next;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+
+    const scheduleNext = (btn) => {
+      const delay = repeatCount > 12 ? 42 : repeatCount > 5 ? 68 : 100;
+      repeatTimer = setTimeout(() => {
+        repeatCount++;
+        applyStep(btn);
+        scheduleNext(btn);
+      }, delay);
+    };
+
+    document.querySelectorAll('.step-btn[data-step-target]').forEach((btn) => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        stopRepeat();
+        haptic(5);
+        applyStep(btn);
+        holdTimer = setTimeout(() => {
+          repeatCount = 1;
+          applyStep(btn);
+          scheduleNext(btn);
+        }, 320);
+      });
+      btn.addEventListener('pointerup', stopRepeat);
+      btn.addEventListener('pointerleave', stopRepeat);
+      btn.addEventListener('pointercancel', stopRepeat);
+      btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    });
+
+    window.addEventListener('pointerup', stopRepeat);
+    window.addEventListener('blur', stopRepeat);
+  })();
 
   document.getElementById('form-meal').addEventListener('submit', (e) => {
     e.preventDefault();

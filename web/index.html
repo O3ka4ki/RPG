@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/style.css?v=41">
+  <link rel="stylesheet" href="css/style.css?v=44">
 </head>
 <body>
 
@@ -882,24 +882,40 @@
           </div>
         </div>
         <div class="form-row-2">
-          <label class="form-field">
+          <div class="form-field">
             <span>カロリー (kcal)</span>
-            <input type="number" id="input-meal-kcal" min="0" value="0" required>
-          </label>
-          <label class="form-field">
+            <div class="num-stepper">
+              <button type="button" class="step-btn" data-step-target="input-meal-kcal" data-step-delta="-10" aria-label="カロリーを減らす">−</button>
+              <input type="number" id="input-meal-kcal" min="0" value="0" required>
+              <button type="button" class="step-btn" data-step-target="input-meal-kcal" data-step-delta="10" aria-label="カロリーを増やす">＋</button>
+            </div>
+          </div>
+          <div class="form-field">
             <span>タンパク質 P (g)</span>
-            <input type="number" id="input-meal-p" min="0" value="0" required>
-          </label>
+            <div class="num-stepper">
+              <button type="button" class="step-btn" data-step-target="input-meal-p" data-step-delta="-1" aria-label="Pを減らす">−</button>
+              <input type="number" id="input-meal-p" min="0" value="0" required>
+              <button type="button" class="step-btn" data-step-target="input-meal-p" data-step-delta="1" aria-label="Pを増やす">＋</button>
+            </div>
+          </div>
         </div>
         <div class="form-row-2">
-          <label class="form-field">
+          <div class="form-field">
             <span>脂質 F (g)</span>
-            <input type="number" id="input-meal-f" min="0" value="0" required>
-          </label>
-          <label class="form-field">
+            <div class="num-stepper">
+              <button type="button" class="step-btn" data-step-target="input-meal-f" data-step-delta="-1" aria-label="Fを減らす">−</button>
+              <input type="number" id="input-meal-f" min="0" value="0" required>
+              <button type="button" class="step-btn" data-step-target="input-meal-f" data-step-delta="1" aria-label="Fを増やす">＋</button>
+            </div>
+          </div>
+          <div class="form-field">
             <span>炭水化物 C (g)</span>
-            <input type="number" id="input-meal-c" min="0" value="0" required>
-          </label>
+            <div class="num-stepper">
+              <button type="button" class="step-btn" data-step-target="input-meal-c" data-step-delta="-1" aria-label="Cを減らす">−</button>
+              <input type="number" id="input-meal-c" min="0" value="0" required>
+              <button type="button" class="step-btn" data-step-target="input-meal-c" data-step-delta="1" aria-label="Cを増やす">＋</button>
+            </div>
+          </div>
         </div>
         <input type="hidden" id="input-meal-comment">
         <div id="meal-ai-comment-box" class="ai-comment-box" style="display: none;"></div>
@@ -942,24 +958,40 @@
           </div>
         </div>
         <div class="form-row-2">
-          <label class="form-field">
+          <div class="form-field">
             <span>カロリー (kcal)</span>
-            <input type="number" id="input-fav-kcal" min="0" value="0" required>
-          </label>
-          <label class="form-field">
+            <div class="num-stepper">
+              <button type="button" class="step-btn" data-step-target="input-fav-kcal" data-step-delta="-10" aria-label="カロリーを減らす">−</button>
+              <input type="number" id="input-fav-kcal" min="0" value="0" required>
+              <button type="button" class="step-btn" data-step-target="input-fav-kcal" data-step-delta="10" aria-label="カロリーを増やす">＋</button>
+            </div>
+          </div>
+          <div class="form-field">
             <span>タンパク質 P (g)</span>
-            <input type="number" id="input-fav-p" min="0" value="0" required>
-          </label>
+            <div class="num-stepper">
+              <button type="button" class="step-btn" data-step-target="input-fav-p" data-step-delta="-1" aria-label="Pを減らす">−</button>
+              <input type="number" id="input-fav-p" min="0" value="0" required>
+              <button type="button" class="step-btn" data-step-target="input-fav-p" data-step-delta="1" aria-label="Pを増やす">＋</button>
+            </div>
+          </div>
         </div>
         <div class="form-row-2">
-          <label class="form-field">
+          <div class="form-field">
             <span>脂質 F (g)</span>
-            <input type="number" id="input-fav-f" min="0" value="0" required>
-          </label>
-          <label class="form-field">
+            <div class="num-stepper">
+              <button type="button" class="step-btn" data-step-target="input-fav-f" data-step-delta="-1" aria-label="Fを減らす">−</button>
+              <input type="number" id="input-fav-f" min="0" value="0" required>
+              <button type="button" class="step-btn" data-step-target="input-fav-f" data-step-delta="1" aria-label="Fを増やす">＋</button>
+            </div>
+          </div>
+          <div class="form-field">
             <span>炭水化物 C (g)</span>
-            <input type="number" id="input-fav-c" min="0" value="0" required>
-          </label>
+            <div class="num-stepper">
+              <button type="button" class="step-btn" data-step-target="input-fav-c" data-step-delta="-1" aria-label="Cを減らす">−</button>
+              <input type="number" id="input-fav-c" min="0" value="0" required>
+              <button type="button" class="step-btn" data-step-target="input-fav-c" data-step-delta="1" aria-label="Cを増やす">＋</button>
+            </div>
+          </div>
         </div>
         <div class="sheet-sub-actions">
           <button type="button" class="btn-apple-secondary" id="btn-fav-form-reset">クリア</button>
@@ -1045,7 +1077,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=43"></script>
+  <script type="module" src="js/app.js?v=44"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -1056,7 +1088,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=43').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=44').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>
