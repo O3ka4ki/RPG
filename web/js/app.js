@@ -2015,7 +2015,9 @@ function setupEvents() {
       document.getElementById('input-meal-p').value = editingMeal.protein ?? 0;
       document.getElementById('input-meal-f').value = editingMeal.fat ?? 0;
       document.getElementById('input-meal-c').value = editingMeal.carbs ?? 0;
+      mealPfcLinker?.setMode('lock');
     } else {
+      mealPfcLinker?.setMode('auto');
       renderFavoriteMeals(store.state);
     }
     openSheet('sheet-meal');
@@ -2216,6 +2218,148 @@ function setupEvents() {
   document.getElementById('input-meal-gallery').addEventListener('change', (e) => {
     handleMealPhotoPick(e.target.files?.[0]);
     e.target.value = '';
+  });
+
+  // PFC ⇔ カロリー双方向連動バインダー（食事フォーム ＆ My定番フォーム共通）
+  const bindPfcCalorieLinker = ({ modeSwitchId, kcalId, pId, fId, cId }) => {
+    let mode = 'auto'; // 'auto' (PFC変更→kcal計算 / kcal変更→比率でPFC配分) | 'lock' (kcal固定でP増→他減) | 'off'
+    const switchEl = document.getElementById(modeSwitchId);
+    const kcalEl = document.getElementById(kcalId);
+    const pEl = document.getElementById(pId);
+    const fEl = document.getElementById(fId);
+    const cEl = document.getElementById(cId);
+    if (!kcalEl || !pEl || !fEl || !cEl) return { setMode: () => {} };
+
+    const setMode = (nextMode) => {
+      mode = nextMode;
+      switchEl?.querySelectorAll('[data-link-mode]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.linkMode === mode);
+      });
+    };
+
+    switchEl?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-link-mode]');
+      if (!btn) return;
+      haptic(8);
+      setMode(btn.dataset.linkMode);
+    });
+
+    const num = (el) => Math.max(0, Number(el.value) || 0);
+
+    const onMacroInput = (changedKey) => {
+      if (mode === 'off') return;
+      const p = num(pEl);
+      const f = num(fEl);
+      const c = num(cEl);
+
+      if (mode === 'auto') {
+        kcalEl.value = Math.round(p * 4 + f * 9 + c * 4);
+        return;
+      }
+
+      // mode === 'lock': カロリー固定（増やした分だけ他を減らす / 減らした分だけ他を増やす）
+      const fixedKcal = num(kcalEl);
+      if (fixedKcal <= 0) {
+        kcalEl.value = Math.round(p * 4 + f * 9 + c * 4);
+        return;
+      }
+
+      if (changedKey === 'p') {
+        const rem = fixedKcal - p * 4;
+        if (rem <= 0) {
+          fEl.value = 0;
+          cEl.value = 0;
+          kcalEl.value = Math.round(p * 4);
+          return;
+        }
+        // まず C で吸収し、C が 0 を割る分だけ F から引く
+        const fKcal = f * 9;
+        if (rem >= fKcal) {
+          cEl.value = Math.round((rem - fKcal) / 4);
+        } else {
+          cEl.value = 0;
+          fEl.value = Math.round(rem / 9);
+        }
+      } else if (changedKey === 'f') {
+        const rem = fixedKcal - f * 9;
+        if (rem <= 0) {
+          pEl.value = 0;
+          cEl.value = 0;
+          kcalEl.value = Math.round(f * 9);
+          return;
+        }
+        // まず C で吸収し、足りなければ P から引く
+        const pKcal = p * 4;
+        if (rem >= pKcal) {
+          cEl.value = Math.round((rem - pKcal) / 4);
+        } else {
+          cEl.value = 0;
+          pEl.value = Math.round(rem / 4);
+        }
+      } else if (changedKey === 'c') {
+        const rem = fixedKcal - c * 4;
+        if (rem <= 0) {
+          pEl.value = 0;
+          fEl.value = 0;
+          kcalEl.value = Math.round(c * 4);
+          return;
+        }
+        // まず F で吸収し、足りなければ P から引く
+        const pKcal = p * 4;
+        if (rem >= pKcal) {
+          fEl.value = Math.round((rem - pKcal) / 9);
+        } else {
+          fEl.value = 0;
+          pEl.value = Math.round(rem / 4);
+        }
+      }
+    };
+
+    const onKcalInput = () => {
+      if (mode === 'off') return;
+      const targetKcal = num(kcalEl);
+      const p = num(pEl);
+      const f = num(fEl);
+      const c = num(cEl);
+      const curKcal = p * 4 + f * 9 + c * 4;
+
+      if (curKcal > 0) {
+        // 現在の P/F/C 比率を保ったままスケーリング
+        const scale = targetKcal / curKcal;
+        pEl.value = Math.round(p * scale);
+        fEl.value = Math.round(f * scale);
+        cEl.value = Math.round(c * scale);
+      } else if (targetKcal > 0) {
+        // すべて0なら設定中の目標PFC比率で初期配分
+        const r = getPfcRatio(store.state);
+        pEl.value = Math.round((targetKcal * (r.p / 100)) / 4);
+        fEl.value = Math.round((targetKcal * (r.f / 100)) / 9);
+        cEl.value = Math.round((targetKcal * (r.c / 100)) / 4);
+      }
+    };
+
+    pEl.addEventListener('input', () => onMacroInput('p'));
+    fEl.addEventListener('input', () => onMacroInput('f'));
+    cEl.addEventListener('input', () => onMacroInput('c'));
+    kcalEl.addEventListener('input', onKcalInput);
+
+    return { setMode };
+  };
+
+  const mealPfcLinker = bindPfcCalorieLinker({
+    modeSwitchId: 'meal-pfc-link-mode',
+    kcalId: 'input-meal-kcal',
+    pId: 'input-meal-p',
+    fId: 'input-meal-f',
+    cId: 'input-meal-c'
+  });
+
+  bindPfcCalorieLinker({
+    modeSwitchId: 'fav-pfc-link-mode',
+    kcalId: 'input-fav-kcal',
+    pId: 'input-fav-p',
+    fId: 'input-fav-f',
+    cId: 'input-fav-c'
   });
 
   document.getElementById('form-meal').addEventListener('submit', (e) => {

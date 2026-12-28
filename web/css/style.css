@@ -2905,3 +2905,18 @@ html, body {
 .rings-stats-2 .ring-stat-val strong {
   font-size: 1.45rem;
 }
+
+/* PFC & Calorie Linked Input Bar */
+.pfc-link-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.pfc-link-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}

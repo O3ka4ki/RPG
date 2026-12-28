@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/style.css?v=36">
+  <link rel="stylesheet" href="css/style.css?v=41">
 </head>
 <body>
 
@@ -873,6 +873,14 @@
           <span>料理名</span>
           <input type="text" id="input-meal-name" required placeholder="写真を撮ると自動入力されます（手入力も可）">
         </label>
+        <div class="pfc-link-bar">
+          <span class="pfc-link-label">PFC・カロリー連動</span>
+          <div class="segmented-mini" id="meal-pfc-link-mode">
+            <button type="button" class="seg-btn active" data-link-mode="auto">kcal自動</button>
+            <button type="button" class="seg-btn" data-link-mode="lock">kcal固定</button>
+            <button type="button" class="seg-btn" data-link-mode="off">手動</button>
+          </div>
+        </div>
         <div class="form-row-2">
           <label class="form-field">
             <span>カロリー (kcal)</span>
@@ -925,6 +933,14 @@
           <span>定番メニュー名</span>
           <input type="text" id="input-fav-name" required placeholder="例: いつものプロテイン / 鶏むね200g＋白米200g">
         </label>
+        <div class="pfc-link-bar">
+          <span class="pfc-link-label">PFC・カロリー連動</span>
+          <div class="segmented-mini" id="fav-pfc-link-mode">
+            <button type="button" class="seg-btn active" data-link-mode="auto">kcal自動</button>
+            <button type="button" class="seg-btn" data-link-mode="lock">kcal固定</button>
+            <button type="button" class="seg-btn" data-link-mode="off">手動</button>
+          </div>
+        </div>
         <div class="form-row-2">
           <label class="form-field">
             <span>カロリー (kcal)</span>
@@ -1029,7 +1045,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=40"></script>
+  <script type="module" src="js/app.js?v=41"></script>
   <script>
     if ('serviceWorker' in navigator) {
       let refreshing = false;
@@ -1040,7 +1056,7 @@
         }
       });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=40').then((reg) => reg.update()).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=41').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>
