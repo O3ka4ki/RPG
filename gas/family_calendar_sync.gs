@@ -7,8 +7,8 @@ const CONFIG = {
   TARGET_CALENDAR_NAME: '家族共有用',
 
   SOURCES: [
-    { name: '個人用',       maskTitle: null,      copyDetails: true  },
-    { name: '大学の時間割', maskTitle: null,      copyDetails: true  },
+    { name: '個人用',       maskTitle: null,      copyDetails: false },
+    { name: '大学の時間割', maskTitle: null,      copyDetails: false },
     { name: '家庭教師',     maskTitle: 'トウコべ', copyDetails: false }
   ],
 
