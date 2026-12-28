@@ -2238,43 +2238,47 @@ function setupEvents() {
   document.getElementById('range-cal-offset')?.addEventListener('input', onCalOffsetChange);
   document.getElementById('range-cal-offset')?.addEventListener('change', onCalOffsetChange);
 
-  // PFC スライダー（どれを動かしても合計100%を自動維持）
+  // PFC スライダー（どれを動かしても残り2つの両方を比率に応じて同時に増減し、合計100%を維持）
+  let sliderAnchorKey = null;
+  let sliderAnchorRatio = null;
+
   const syncPfcSlider = (changedKey, rawVal) => {
     const val = Math.round(Number(rawVal));
+    if (sliderAnchorKey !== changedKey || !sliderAnchorRatio) {
+      sliderAnchorKey = changedKey;
+      sliderAnchorRatio = { p: draftPfcRatio.p, f: draftPfcRatio.f, c: draftPfcRatio.c };
+    }
+    const base = sliderAnchorRatio;
+    const limits = { p: [10, 50], f: [10, 50], c: [10, 75] };
+
+    const splitRemaining = (rem, keyA, keyB) => {
+      const [minA, maxA] = limits[keyA];
+      const [minB, maxB] = limits[keyB];
+      const sumBase = base[keyA] + base[keyB];
+      const shareA = sumBase > 0 ? base[keyA] / sumBase : 0.5;
+      let a = Math.round(rem * shareA);
+      a = Math.max(minA, Math.min(maxA, a));
+      let b = rem - a;
+      if (b < minB) {
+        b = minB;
+        a = Math.max(minA, Math.min(maxA, rem - b));
+      } else if (b > maxB) {
+        b = maxB;
+        a = Math.max(minA, Math.min(maxA, rem - b));
+      }
+      return [a, b];
+    };
+
     let { p, f, c } = draftPfcRatio;
     if (changedKey === 'p') {
       p = Math.max(10, Math.min(50, val));
-      c = 100 - p - f;
-      if (c < 10) {
-        c = 10;
-        f = Math.max(10, 100 - p - c);
-      } else if (c > 75) {
-        c = 75;
-        f = Math.max(10, 100 - p - c);
-      }
+      [f, c] = splitRemaining(100 - p, 'f', 'c');
     } else if (changedKey === 'f') {
       f = Math.max(10, Math.min(50, val));
-      c = 100 - p - f;
-      if (c < 10) {
-        c = 10;
-        p = Math.max(10, 100 - f - c);
-      } else if (c > 75) {
-        c = 75;
-        p = Math.max(10, 100 - f - c);
-      }
+      [p, c] = splitRemaining(100 - f, 'p', 'c');
     } else if (changedKey === 'c') {
       c = Math.max(10, Math.min(75, val));
-      const rem = 100 - c;
-      const pfSum = Math.max(1, p + f);
-      p = Math.max(10, Math.min(50, Math.round((rem * p) / pfSum)));
-      f = rem - p;
-      if (f < 10) {
-        f = 10;
-        p = rem - f;
-      } else if (f > 50) {
-        f = 50;
-        p = rem - f;
-      }
+      [p, f] = splitRemaining(100 - c, 'p', 'f');
     }
     draftPfcRatio = { ...draftPfcRatio, p, f, c: 100 - p - f };
     renderPfcDetailSheet(store.state, draftPfcRatio);
@@ -2283,6 +2287,12 @@ function setupEvents() {
   document.getElementById('range-ratio-p')?.addEventListener('input', (e) => syncPfcSlider('p', e.target.value));
   document.getElementById('range-ratio-f')?.addEventListener('input', (e) => syncPfcSlider('f', e.target.value));
   document.getElementById('range-ratio-c')?.addEventListener('input', (e) => syncPfcSlider('c', e.target.value));
+  ['range-ratio-p', 'range-ratio-f', 'range-ratio-c'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('change', () => {
+      sliderAnchorKey = null;
+      sliderAnchorRatio = null;
+    });
+  });
 
   document.getElementById('form-pfc-ratio')?.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -2348,7 +2358,8 @@ function setupEvents() {
 
   // PFC ⇔ カロリー双方向連動バインダー（食事フォーム ＆ My定番フォーム共通）
   const bindPfcCalorieLinker = ({ modeSwitchId, kcalId, pId, fId, cId }) => {
-    let mode = 'auto'; // 'auto' (PFC変更→kcal計算 / kcal変更→比率でPFC配分) | 'lock' (kcal固定でP増→他減) | 'off'
+    let mode = 'auto'; // 'auto' (PFC変更→kcal計算 / kcal変更→比率でPFC配分) | 'lock' (kcal固定でP増→F,C両方減) | 'off'
+    let lockAnchor = null; // 連続ステップ調整時に整数丸めで片方が動かなくなるのを防ぐ基準値
     const switchEl = document.getElementById(modeSwitchId);
     const kcalEl = document.getElementById(kcalId);
     const pEl = document.getElementById(pId);
@@ -2356,8 +2367,11 @@ function setupEvents() {
     const cEl = document.getElementById(cId);
     if (!kcalEl || !pEl || !fEl || !cEl) return { setMode: () => {} };
 
+    const resetAnchor = () => { lockAnchor = null; };
+
     const setMode = (nextMode) => {
       mode = nextMode;
+      resetAnchor();
       switchEl?.querySelectorAll('[data-link-mode]').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.linkMode === mode);
       });
@@ -2379,25 +2393,32 @@ function setupEvents() {
       const c = num(cEl);
 
       if (mode === 'auto') {
+        resetAnchor();
         kcalEl.value = Math.round(p * 4 + f * 9 + c * 4);
         return;
       }
 
-      // mode === 'lock': カロリー固定（1つを増減したら、残り2つの両方を比率に応じて同時に増減する）
-      const fixedKcal = num(kcalEl);
+      // mode === 'lock': カロリー固定（アンカー基準で残り2つの両方を正確に比例配分）
+      const curKcal = num(kcalEl);
+      if (!lockAnchor || lockAnchor.key !== changedKey || lockAnchor.kcal !== curKcal) {
+        lockAnchor = { key: changedKey, kcal: curKcal, p, f, c };
+      }
+
+      const fixedKcal = lockAnchor.kcal;
       if (fixedKcal <= 0) {
+        resetAnchor();
         kcalEl.value = Math.round(p * 4 + f * 9 + c * 4);
         return;
       }
 
-      const distributeTwo = (remKcal, elA, kpgA, valA, elB, kpgB, valB) => {
+      const distributeTwo = (remKcal, elA, kpgA, baseA, elB, kpgB, baseB) => {
         if (remKcal <= 0) {
           elA.value = 0;
           elB.value = 0;
           return false;
         }
-        const aKcal = valA * kpgA;
-        const bKcal = valB * kpgB;
+        const aKcal = baseA * kpgA;
+        const bKcal = baseB * kpgB;
         const sumAB = aKcal + bKcal;
         const ratioA = sumAB > 0 ? aKcal / sumAB : 0.5;
         const newA = Math.max(0, Math.round((remKcal * ratioA) / kpgA));
@@ -2409,18 +2430,28 @@ function setupEvents() {
       };
 
       if (changedKey === 'p') {
-        const ok = distributeTwo(fixedKcal - p * 4, fEl, 9, f, cEl, 4, c);
-        if (!ok) kcalEl.value = Math.round(p * 4);
+        const ok = distributeTwo(fixedKcal - p * 4, fEl, 9, lockAnchor.f, cEl, 4, lockAnchor.c);
+        if (!ok) {
+          kcalEl.value = Math.round(p * 4);
+          resetAnchor();
+        }
       } else if (changedKey === 'f') {
-        const ok = distributeTwo(fixedKcal - f * 9, pEl, 4, p, cEl, 4, c);
-        if (!ok) kcalEl.value = Math.round(f * 9);
+        const ok = distributeTwo(fixedKcal - f * 9, pEl, 4, lockAnchor.p, cEl, 4, lockAnchor.c);
+        if (!ok) {
+          kcalEl.value = Math.round(f * 9);
+          resetAnchor();
+        }
       } else if (changedKey === 'c') {
-        const ok = distributeTwo(fixedKcal - c * 4, pEl, 4, p, fEl, 9, f);
-        if (!ok) kcalEl.value = Math.round(c * 4);
+        const ok = distributeTwo(fixedKcal - c * 4, pEl, 4, lockAnchor.p, fEl, 9, lockAnchor.f);
+        if (!ok) {
+          kcalEl.value = Math.round(c * 4);
+          resetAnchor();
+        }
       }
     };
 
     const onKcalInput = () => {
+      resetAnchor();
       if (mode === 'off') return;
       const targetKcal = num(kcalEl);
       const p = num(pEl);
