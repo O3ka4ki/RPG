@@ -74,6 +74,9 @@ export function resizeImageToBase64(file, maxDim = 1024) {
 export function buildUserContext(state, activityMap, calendarEvents = []) {
   const now = new Date();
   const todayStr = formatLocalDate(now);
+  const yestDate = new Date(now);
+  yestDate.setDate(now.getDate() - 1);
+  const yesterdayStr = formatLocalDate(yestDate);
   const nowHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const weekdayNames = ['日', '月', '火', '水', '木', '金', '土'];
   const nowLocalStr = `${todayStr} (${weekdayNames[now.getDay()]}) ${nowHHMM} (JST +09:00)`;
@@ -86,6 +89,7 @@ export function buildUserContext(state, activityMap, calendarEvents = []) {
   });
 
   const meals = state.meals?.[todayStr] || [];
+  const yestMeals = state.meals?.[yesterdayStr] || [];
   const mealTotal = meals.reduce(
     (acc, m) => ({
       cal: acc.cal + (m.calories || 0),
@@ -96,6 +100,7 @@ export function buildUserContext(state, activityMap, calendarEvents = []) {
     { cal: 0, p: 0, f: 0, c: 0 }
   );
   const manualList = state.manualWorkouts?.[todayStr] || [];
+  const yestManualList = state.manualWorkouts?.[yesterdayStr] || [];
   const manualActiveKcal = manualList.reduce((s, w) => s + Number(w.activeCalories || 0), 0);
   const manualExMin = manualList.reduce((s, w) => s + (w.countAsExercise ? Number(w.minutes || 0) : 0), 0);
   const effectiveActiveKcal = Math.round(Number(todayAct.activeCaloriesKcal || 0)) + manualActiveKcal;
@@ -104,10 +109,16 @@ export function buildUserContext(state, activityMap, calendarEvents = []) {
   const manualWorkoutLines = manualList.length
     ? manualList.map((w) => `  - [id:${w.id}] ${w.title} (${w.minutes}分 / ${w.mets} METs / +${w.activeCalories}kcal)`).join('\n')
     : '  - なし';
+  const yestManualWorkoutLines = yestManualList.length
+    ? yestManualList.map((w) => `  - [id:${w.id}] ${w.title} (${w.minutes}分 / ${w.mets} METs / +${w.activeCalories}kcal)`).join('\n')
+    : '  - なし';
 
   const mealLines = meals.length
     ? meals.map((m) => `  - [id:${m.id}] ${m.time} ${m.name}: ${m.calories}kcal (P${m.protein}g F${m.fat}g C${m.carbs}g)`).join('\n')
     : '  - まだ記録なし';
+  const yestMealLines = yestMeals.length
+    ? yestMeals.map((m) => `  - [id:${m.id}] ${m.time} ${m.name}: ${m.calories}kcal (P${m.protein}g F${m.fat}g C${m.carbs}g)`).join('\n')
+    : '  - 記録なし';
 
   const favMeals = state.favoriteMeals || [];
   const favMealLines = favMeals.length
@@ -239,8 +250,12 @@ ${weekLines.join('\n')}
   今日の目標摂取: ${targetIntakeKcal}kcal (P:${targetP}g / F:${targetF}g / C:${targetC}g)
   今日の残り目安: カロリー ${remKcal >= 0 ? `あと${remKcal}kcal` : `${Math.abs(remKcal)}kcal超過`} / P ${remP >= 0 ? `あと${remP}g` : `${Math.abs(remP)}g超過`} / F ${remF >= 0 ? `あと${remF}g` : `${Math.abs(remF)}g超過`} / C ${remC >= 0 ? `あと${remC}g` : `${Math.abs(remC)}g超過`}
   ※食事提案の際は必ずこの目標比率と残りP/F/Cグラム数を踏まえ、不足栄養素を埋めつつC・Fが100%を超えないメニューを提案すること。
-- 今日の食事明細:
+- 今日の食事明細 (${todayStr}):
 ${mealLines}
+- 昨日の食事明細 (${yesterdayStr}):
+${yestMealLines}
+- 昨日の手動活動補正 (${yesterdayStr}):
+${yestManualWorkoutLines}
 - 昨夜の睡眠時間: ${sleepSummary}
 - 体重推移: ${weightSummary}
 - 登録済み「My定番メニュー」（一致する食事報告があればこの正確な数値をそのまま使うこと）:
@@ -258,23 +273,26 @@ ${questLines}
 - 「My定番メニュー」に登録されている食事の場合は、登録済みの正確な数値をそのまま使うこと。
 - 写真や料理名から推定する場合は、食材ごとにグラム数（例: 白米200g、鶏むね皮なし150g、調理油小さじ1など）を見積もり、日本食品標準成分表ベースで計算して合算すること。本文には推定の前提（例: 「白米200g・鶏もも150g想定で計算しました。量や部位が違えば教えてください」）を1行添えること。
 
-【アプリ自動操作コマンド（内部システム専用：ユーザーにはコマンドやJSONの存在・記法を一切説明しないこと）】
-※数値は単位なしの整数のみを入れること。
-※【超重要・重複禁止】すでに上の「今日の食事明細」に記録済みの食事を、次のターン（お礼・別の質問・感想など）で絶対に再登録（add_meal）しないこと！add_meal は「今回の最新ユーザー発言」で新しく食べ物の報告・写真が送られたときだけ出力する。
+【アプリ自動操作コマンド（最重要・絶対厳守）】
+※ユーザーにはコマンドやJSONの存在・記法を一切説明しないこと。
+※数値は単位なしの整数のみ（例: 500）。
+※【最重要ルール1：一発自動登録】ユーザーが「〜食べた」「〜飲んだ」「〜した（バイト・筋トレ・ラン・体重・睡眠など）」と報告したら、確認質問を挟まず即座に推定・計算し、**必ず返答の末尾に [ACTION: {...}] コマンドを出力すること**。[ACTION: {...}] を出さずに本文だけで「記録しました」「追加しとくね」と書くことは絶対禁止（コマンドがないとアプリに一切保存されない！）。
+※【最重要ルール2：前日・過去日の指定】ユーザーが「昨日」「昨日の夜」「一昨日」「12/26」など今日以外の日付について報告した場合は、**必ず "date":"YYYY-MM-DD" をコマンドに含めること**（今日=${todayStr}、昨日=${yesterdayStr}）。省略時は今日(${todayStr})に記録される。
+※【重複禁止】すでに上の「今日／昨日の食事明細・手動活動補正」に記録済みのものを、単なるお礼や別話題のターンで再出力しないこと。
 
-1. 新規の食事記録（今回の最新発言で新しく食べた報告・写真があったときのみ。すでに記録済みの食事には絶対に使わない）:
-   [ACTION: {"type":"add_meal","name":"料理名","calories":500,"protein":30,"fat":15,"carbs":60}]
-2. 記録済み食事の補足・修正・差し替え（会話をまたいで量・具材・内容を補足された場合は、新規 add_meal ではなく必ずこれで既存レコードを上書きすること。id は今日の食事明細の [id:...] を指定）:
-   [ACTION: {"type":"update_meal","id":"m_123456","name":"修正後の料理名","calories":420,"protein":32,"fat":8,"carbs":52}]
-3. 記録済み食事の削除（古い記録を消して新しく複数品目に分けたいときや、ユーザーが削除を求めたとき）:
-   [ACTION: {"type":"delete_meal","id":"m_123456"}]
-4. My定番メニューへの登録（ユーザーが「これを定番〇〇として登録して」と言ったとき）:
+1. 新規の食事記録（「〜食べた」「〜飲んだ」・写真報告があったら必ず一発出力。複数品目なら複数行出してOK）:
+   [ACTION: {"type":"add_meal","date":"${todayStr}","name":"料理名","calories":500,"protein":30,"fat":15,"carbs":60}]
+2. 記録済み食事の補足・修正・差し替え（量や具材を補足された場合は既存idを上書き）:
+   [ACTION: {"type":"update_meal","date":"${todayStr}","id":"m_123456","name":"修正後の料理名","calories":420,"protein":32,"fat":8,"carbs":52}]
+3. 記録済み食事の削除:
+   [ACTION: {"type":"delete_meal","date":"${todayStr}","id":"m_123456"}]
+4. My定番メニューへの登録:
    [ACTION: {"type":"save_favorite_meal","name":"定番名","calories":500,"protein":30,"fat":15,"carbs":60}]
-4. 長期メモリの自動記憶（体質・怪我・好み・生活リズム）:
+5. 長期メモリの自動記憶（体質・怪我・好み・生活リズム）:
    [MEMORY: 短く要約した記憶内容]
-5. タスクの任意提案（ユーザーが採用ボタンを選べる）:
+6. タスクの任意提案（ユーザーが採用ボタンを選べる）:
    [QUEST: EASY|NORMAL|HARD | 短いタスク名]
-6. タスク・設定・ロードマップ・カレンダーの直接操作（ユーザーが依頼したとき即実行）:
+7. タスク・設定・ロードマップ・活動・体重・睡眠・カレンダーの直接操作（報告や依頼があったら即出力）:
    [ACTION: {"type":"add_quest","title":"タスク名","difficulty":"EASY|NORMAL|HARD"}]
    [ACTION: {"type":"complete_quest","title":"タスク名の一部"}]
    [ACTION: {"type":"delete_quest","title":"タスク名の一部"}]
@@ -285,11 +303,12 @@ ${questLines}
    [ACTION: {"type":"upgrade_node","title":"目標ノード名の一部"}]
    [ACTION: {"type":"add_node","title":"新目標名","category":"calisthenics|running|lifestyle|english|economy","maxLevel":3,"parentTitle":"親ノード名の一部","desc":"達成条件"}]
    [ACTION: {"type":"update_profile","name":"名前","heightCm":"172","weightKg":"65","bodyGoal":"目標","persona":"partner|kansai|science|spartan|gentle","customPrompt":"指示"}]
-   [ACTION: {"type":"log_weight","kg":65.2}]
-   [ACTION: {"type":"add_manual_workout","title":"はま寿司バイト","minutes":300,"mets":2.3,"countAsExercise":false}]
-   [ACTION: {"type":"delete_manual_workout","id":"mw_123456"}]
-   ※はま寿司のバイトは必ず mets: 2.3, countAsExercise: false で記録すること（アプリ側が最新体重から (METs-1.0)×体重×時間×1.05 で自動計算して今日の消費カロリーに加算する）。筋トレやラン等スマホ未携帯の運動は適切なMETsと countAsExercise: true で記録する。すでに「今日の手動活動補正」に記録済みのものは再出力厳禁。
-   [ACTION: {"type":"add_calendar_event","summary":"予定タイトル","start":"2026-12-24T08:00:00+09:00","end":"2026-12-24T08:45:00+09:00","description":"メモ"}]
+   [ACTION: {"type":"log_weight","date":"${todayStr}","kg":65.2}]
+   [ACTION: {"type":"log_sleep","date":"${todayStr}","bedTime":"23:30","wakeTime":"07:00"}]
+   [ACTION: {"type":"add_manual_workout","date":"${todayStr}","title":"はま寿司バイト","minutes":300,"mets":2.3,"countAsExercise":false}]
+   [ACTION: {"type":"delete_manual_workout","date":"${todayStr}","id":"mw_123456"}]
+   ※はま寿司のバイトは必ず mets: 2.3, countAsExercise: false で記録すること（アプリ側が最新体重から (METs-1.0)×体重×時間×1.05 で自動計算して指定日の消費カロリーに加算する）。筋トレやラン等スマホ未携帯の運動は適切なMETsと countAsExercise: true で記録する。
+   [ACTION: {"type":"add_calendar_event","summary":"予定タイトル","start":"${todayStr}T08:00:00+09:00","end":"${todayStr}T08:45:00+09:00","description":"メモ"}]
    [ACTION: {"type":"delete_calendar_event","title":"削除する予定タイトルの一部"}]
    ※dayは 0=日,1=月,2=火,3=水,4=木,5=金,6=土。カレンダー日時は必ず +09:00 付きのISO8601形式にすること。`;
 }
@@ -503,23 +522,35 @@ export async function sendCoachChat(userMessage, imageFiles, state, activityMap,
     autoMemories.push(m[1].trim());
   }
 
-  const actionRegex = /\[ACTION:\s*(\{[\s\S]*?\})\s*\]/gi;
+  const safeParseActionJson = (rawJson) => {
+    const cleaned = String(rawJson || '')
+      .replace(/[“”]/g, '"')
+      .replace(/,\s*([}\]])/g, '$1')
+      .replace(/:\s*(\d+(?:\.\d+)?)\s*(?:kcal|g|分|時間|kg|歩|%|METs)/gi, ': $1')
+      .trim();
+    return JSON.parse(cleaned);
+  };
+
+  const pushParsedAction = (parsed) => {
+    if (!parsed || !parsed.type) return;
+    if (parsed.type === 'add_meal') {
+      autoMeals.push({
+        date: parsed.date || null,
+        name: String(parsed.name || '食事').trim(),
+        calories: parseNum(parsed.calories),
+        protein: parseNum(parsed.protein),
+        fat: parseNum(parsed.fat),
+        carbs: parseNum(parsed.carbs)
+      });
+    } else {
+      autoActions.push(parsed);
+    }
+  };
+
+  const actionRegex = /\[ACTION\s*[:：]\s*(\{[\s\S]*?\})\s*\]/gi;
   for (const m of cleanText.matchAll(actionRegex)) {
     try {
-      const parsed = JSON.parse(m[1]);
-      if (parsed && parsed.type) {
-        if (parsed.type === 'add_meal') {
-          autoMeals.push({
-            name: String(parsed.name || '食事').trim(),
-            calories: parseNum(parsed.calories),
-            protein: parseNum(parsed.protein),
-            fat: parseNum(parsed.fat),
-            carbs: parseNum(parsed.carbs)
-          });
-        } else {
-          autoActions.push(parsed);
-        }
-      }
+      pushParsedAction(safeParseActionJson(m[1]));
     } catch (e) {
       console.warn('[AI] Failed to parse ACTION JSON:', m[1], e);
     }
@@ -533,6 +564,57 @@ export async function sendCoachChat(userMessage, imageFiles, state, activityMap,
     .replace(/`\s*`/g, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+
+  // 自動救済フォールバック: AIが「記録しました・追加しました・加算しました」等と返したのに
+  // [ACTION:] を出力し忘れた場合、JSONモードで確実にアクションを抽出して取りこぼしを防ぐ
+  const claimsRecorded = /(記録|追加|登録|加算|更新|保存|修正)(しました|しておき|しとく|したよ|済み|完了)/.test(cleanText);
+  const userLooksLikeLog =
+    files.length > 0 ||
+    /(食べた|食べました|飲んだ|飲みました|食った|バイト|シフト|筋トレ|走った|ラン|トレーニング|懸垂|倒立|体重|kg|寝た|睡眠|記録して|追加して|入れて)/.test(
+      userMessage || ''
+    );
+
+  if (autoMeals.length === 0 && autoActions.length === 0 && (claimsRecorded || userLooksLikeLog)) {
+    try {
+      const now = new Date();
+      const todayStr = formatLocalDate(now);
+      const yDate = new Date(now);
+      yDate.setDate(now.getDate() - 1);
+      const yesterdayStr = formatLocalDate(yDate);
+      const extractPrompt = `以下のユーザー発言とAI返答から、アプリに実際に保存すべき操作だけを JSON で抽出してください。
+今日=${todayStr}、昨日=${yesterdayStr}。ユーザーが「昨日」「前日」等と言っていれば必ず date に "${yesterdayStr}" を指定すること（指定なければ "${todayStr}"）。
+保存すべき新規の食事・運動・体重・睡眠・設定変更が何もない場合（雑談や相談だけの場合）は {"actions": []} を返してください。
+
+使えるtype:
+- {"type":"add_meal","date":"YYYY-MM-DD","name":"料理名","calories":500,"protein":30,"fat":15,"carbs":60}
+- {"type":"add_manual_workout","date":"YYYY-MM-DD","title":"はま寿司バイト","minutes":300,"mets":2.3,"countAsExercise":false}
+- {"type":"log_weight","date":"YYYY-MM-DD","kg":65.2}
+- {"type":"log_sleep","date":"YYYY-MM-DD","bedTime":"23:30","wakeTime":"07:00"}
+
+【ユーザー発言】
+${userMessage || '(写真添付)'}
+
+【AI返答】
+${cleanText}`;
+
+      const rawExtract = await callGemini({
+        contents: [{ role: 'user', parts: [{ text: extractPrompt }] }],
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: 'application/json'
+        }
+      });
+      const jm = String(rawExtract || '').match(/\{[\s\S]*\}/);
+      if (jm) {
+        const obj = JSON.parse(jm[0]);
+        if (Array.isArray(obj.actions)) {
+          obj.actions.forEach(pushParsedAction);
+        }
+      }
+    } catch (e) {
+      console.warn('[AI] Fallback action extraction skipped:', e);
+    }
+  }
 
   return { text: cleanText, suggestedQuest, autoMeals, autoMemories, autoActions };
 }

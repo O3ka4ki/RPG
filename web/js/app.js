@@ -1062,12 +1062,14 @@ function renderAiChat(state) {
       }
 
       const chips = [];
+      const todayStr = formatLocalDate();
       (m.recordedMeals || []).forEach((rm) => {
+        const dTag = rm.date && rm.date !== todayStr ? ` [${rm.date.slice(5)}]` : '';
         chips.push(`
           <div class="gem-action-chip">
             <div class="gem-action-left">
               <span class="gem-action-dot gem-dot-meal"></span>
-              <span>食事を記録しました: ${escapeHtml(rm.name)} (${rm.calories} kcal / P${rm.protein} F${rm.fat} C${rm.carbs})</span>
+              <span>食事を記録しました${dTag}: ${escapeHtml(rm.name)} (${rm.calories} kcal / P${rm.protein} F${rm.fat} C${rm.carbs})</span>
             </div>
             <button type="button" class="gem-chip-btn danger" data-undo-ai-meal="${rm.id}" data-meal-date="${rm.date}">取消</button>
           </div>
@@ -2464,20 +2466,21 @@ function setupEvents() {
         if (logMsg) executedLogs.push(logMsg);
       }
 
-      // 食事の新規自動記録（直近に記録済みの同一メニューの重複登録を自動ブロック）
+      // 食事の新規自動記録（前日・指定日にも対応＋同一メニューの重複登録を自動ブロック）
       const recordedMeals = [];
       for (const meal of res.autoMeals || []) {
-        const existingToday = store.getMealsForDate(todayKey);
+        const mealDate = normalizeActionDate(meal.date) || todayKey;
+        const existingOnDate = store.getMealsForDate(mealDate);
         const normName = String(meal.name || '').trim().toLowerCase();
-        const isDuplicate = existingToday.some((ex) => {
+        const isDuplicate = existingOnDate.some((ex) => {
           const exName = String(ex.name || '').trim().toLowerCase();
           const sameName = exName === normName;
           const similarKcal = Math.abs(Number(ex.calories || 0) - Number(meal.calories || 0)) <= 20;
           return sameName && similarKcal;
         });
         if (isDuplicate) continue;
-        const saved = store.addMeal(meal, todayKey);
-        recordedMeals.push({ ...saved, date: todayKey });
+        const saved = store.addMeal(meal, mealDate);
+        recordedMeals.push({ ...saved, date: mealDate });
       }
       const recordedMemories = [];
       for (const mem of res.autoMemories || []) {
@@ -2801,11 +2804,21 @@ function setupEvents() {
   });
 }
 
+function normalizeActionDate(raw) {
+  if (!raw) return null;
+  const s = String(raw).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  return null;
+}
+
 async function executeAiAction(act) {
   if (!act || !act.type) return null;
+  const todayKey = formatLocalDate();
+  const targetDate = normalizeActionDate(act.date) || todayKey;
+  const dateSuffix = targetDate !== todayKey ? ` [${targetDate.slice(5)}]` : '';
+
   switch (act.type) {
     case 'update_meal': {
-      const todayKey = formatLocalDate();
       const patch = {
         name: act.name,
         calories: act.calories,
@@ -2814,15 +2827,14 @@ async function executeAiAction(act) {
         carbs: act.carbs
       };
       const updated = act.id
-        ? (store.updateMeal(todayKey, act.id, patch) || store.updateLastMeal(patch, todayKey))
-        : store.updateLastMeal(patch, todayKey);
+        ? (store.updateMeal(targetDate, act.id, patch) || store.updateLastMeal(patch, targetDate))
+        : store.updateLastMeal(patch, targetDate);
       return updated
-        ? `食事記録を修正: ${updated.name} (${updated.calories}kcal / P${updated.protein} F${updated.fat} C${updated.carbs})`
+        ? `食事記録を修正${dateSuffix}: ${updated.name} (${updated.calories}kcal / P${updated.protein} F${updated.fat} C${updated.carbs})`
         : null;
     }
     case 'delete_meal': {
-      const todayKey = formatLocalDate();
-      const list = store.getMealsForDate(todayKey);
+      const list = store.getMealsForDate(targetDate);
       let target = act.id ? list.find((m) => m.id === act.id) : null;
       if (!target && act.name) {
         const q = String(act.name).toLowerCase();
@@ -2830,8 +2842,8 @@ async function executeAiAction(act) {
       }
       if (!target && list.length > 0) target = list[0];
       if (!target) return null;
-      store.deleteMeal(todayKey, target.id);
-      return `前の食事記録を削除: ${target.name}`;
+      store.deleteMeal(targetDate, target.id);
+      return `食事記録を削除${dateSuffix}: ${target.name}`;
     }
     case 'update_last_meal': {
       const updated = store.updateLastMeal({
@@ -2949,14 +2961,22 @@ async function executeAiAction(act) {
       return changes.length ? `プロフィール更新: ${changes.join(' / ')}` : null;
     }
     case 'log_weight': {
-      const saved = store.saveWeight(act.kg, act.date || formatLocalDate());
+      const saved = store.saveWeight(act.kg, targetDate);
       return saved ? `体重を記録: ${saved.kg.toFixed(1)} kg (${saved.date})` : null;
     }
+    case 'log_sleep': {
+      const bed = String(act.bedTime || '23:30').trim();
+      const wake = String(act.wakeTime || '07:00').trim();
+      const rec = store.saveManualSleep(targetDate, bed, wake);
+      if (!rec) return null;
+      const h = Math.floor(rec.durationMinutes / 60);
+      const m = rec.durationMinutes % 60;
+      return `睡眠を記録${dateSuffix}: ${h}時間${String(m).padStart(2, '0')}分 (${bed}〜${wake})`;
+    }
     case 'add_manual_workout': {
-      const todayKey = formatLocalDate();
       const mins = Math.max(1, Math.round(Number(act.minutes || (Number(act.hours || 0) * 60) || 60)));
       const title = String(act.title || 'はま寿司バイト').trim();
-      const existing = store.getManualWorkoutsForDate(todayKey);
+      const existing = store.getManualWorkoutsForDate(targetDate);
       const isDup = existing.some(
         (w) => w.title.toLowerCase() === title.toLowerCase() && Math.abs(w.minutes - mins) <= 15
       );
@@ -2970,17 +2990,16 @@ async function executeAiAction(act) {
           activeCalories: act.activeCalories ?? null,
           countAsExercise: act.countAsExercise !== undefined ? Boolean(act.countAsExercise) : !isHama
         },
-        todayKey
+        targetDate
       );
-      return `消費カロリー加算: ${saved.title} (${saved.minutes}分 / +${saved.activeCalories}kcal)`;
+      return `消費カロリー加算${dateSuffix}: ${saved.title} (${saved.minutes}分 / +${saved.activeCalories}kcal)`;
     }
     case 'delete_manual_workout': {
-      const todayKey = formatLocalDate();
-      const list = store.getManualWorkoutsForDate(todayKey);
+      const list = store.getManualWorkoutsForDate(targetDate);
       const target = act.id ? list.find((w) => w.id === act.id) : list[0];
       if (!target) return null;
-      store.deleteManualWorkout(todayKey, target.id);
-      return `活動補正を削除: ${target.title}`;
+      store.deleteManualWorkout(targetDate, target.id);
+      return `活動補正を削除${dateSuffix}: ${target.title}`;
     }
     case 'add_calendar_event': {
       if (!act.summary || !act.start || !act.end) return null;
